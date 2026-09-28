@@ -691,7 +691,11 @@ Theres no date object shenanigans if theres no date object.
     
     * "android" (tested)
     
-    * "linux" (works on archlinux)
+    * "linux"
+        
+        * Arch linux
+        * Android
+        * ML/Linux (my own distro)
     
     * "web" (deprecated)
 
@@ -746,7 +750,7 @@ Theres no date object shenanigans if theres no date object.
 
 * `sys.get_pid() -> "int"`
 
-    Returns the interpreters PID.
+    Returns the interpreter's PID.
 
 * `sys.getenv(name: "string") -> "int"`
 
@@ -755,9 +759,7 @@ Theres no date object shenanigans if theres no date object.
 
 * `sys.setenv(name: "string", value: "string") -> "int"`
 
-    Sets an environment variable, returns the error code.
-    Error code corresponds to `setenv` library function return codes.
-
+    Sets an environment variable.
 
 ## <a id="run"></a>Execution and Loading
 

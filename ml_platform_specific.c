@@ -77,5 +77,8 @@ Value *native_sys_setenv(Env *env, int argc, Value **argv) {
         return verror("sys.setenv(name, value): Invalid arguments.");
     }
     int err = setenv(GET_STRING(argv[0]), GET_STRING(argv[1]), 1);
-    return vint(err);
+    if (err < 0) {
+        return verror("setenv in sys.setenv: %s", strerror(errno));
+    }
+    return vnull();
 }

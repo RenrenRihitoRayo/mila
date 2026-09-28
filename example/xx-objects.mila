@@ -1,0 +1,24 @@
+object Person {
+    fn new(self, name) {
+        var new = copy(self);
+        set new["name"] = name;
+        return new;
+    }
+    fn ':display'(self):[print, repr] {
+        print("Person(" + repr(self["name"]) + ")");
+    }
+}
+
+object Employee with Person {
+    fn new(self, name, job) {
+        var new = self["_super"]::new(self, name);
+        set new["job"] = job;
+        return new;
+    }
+    fn ':display'(self):[print, repr] {
+        print("Employee(" + repr(self["name"]) + ", " + repr(self["job"]) + ")");
+    }
+}
+
+println(Person:new("Ren"));
+println(Employee:new("Ren", "Programmer"));

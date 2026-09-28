@@ -1,5 +1,6 @@
 // #include <raylib.h>
 // #include "raylib.h"
+#include "raylib.h"
 #include <stdio.h>
 
 // Color(...) constructor
@@ -176,6 +177,27 @@ typedef enum {
     KEY_VOLUME_DOWN     = 25        // Key: Android volume down button
 } KeyboardKey;
 
+typedef struct Texture {
+    unsigned int id;        // OpenGL texture id
+    int width;              // Texture base width
+    int height;             // Texture base height
+    int mipmaps;            // Mipmap levels, 1 by default
+    int format;             // Data format (PixelFormat type)
+} Texture;
+
+typedef struct {
+    unsigned int id;
+    Texture texture;
+    Texture depth;
+} RenderTexture;
+
+Texture get_texture(RenderTexture tex) {
+    return tex.texture;
+}
+
+void BeginTextureMode(RenderTexture target);
+void EndTextureMode(void); 
+RenderTexture LoadRenderTexture(int width, int height);
 void DrawTextureRec(Texture2D texture, Rectangle source, Vector2 position, Color tint);
 void DrawLine(int startPosX, int startPosY, int endPosX, int endPosY, Color color); 
 void InitWindow(int width, int height, char* title);

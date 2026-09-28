@@ -1022,6 +1022,7 @@ requirements.
 * `hash(any: "any") -> "int"`
 
     Hash any value.
+    Uses djb4.
 
 * `hash._get_seed() -> "int"`
 

@@ -131,10 +131,47 @@ def collect_types(cursor):
                 if const.kind == cindex.CursorKind.ENUM_CONSTANT_DECL:
                     enums_value[f"{node.spelling}.{const.spelling}"] = const.enum_value
 
+        elif node.kind == (cindex.CursorKind.MACRO_DEFINITION, 
+                     cindex.CursorKind.MACRO_INSTANTIATION):
+            print(f"Found Macro: {node.displayname}")
+            print(f"  Kind: {node.kind.name}")
+            print(f"  Location: Line {node.location.line}, Col {node.location.column}")
+            
+            # Tokenize the macro to extract its value or arguments
+            tokens = list(node.get_tokens())
+            if tokens:
+                value = "".join([t.spelling for t in tokens[1:]])
+                print(f"  Raw Tokens: {value}")
+
         for c in node.get_children():
             visit(c)
 
     visit(cursor)
+
+def get_field_attributes(field_cursor):
+    no_getter = False
+    no_setter = False
+    
+    try:
+        if field_cursor.location.file:
+            filename = field_cursor.location.file.name
+            extent = field_cursor.extent
+            
+            with open(filename, 'r') as f:
+                lines = f.readlines()
+                start_line = extent.start.line - 1
+                end_line = extent.end.line
+                
+                field_text = ''.join(lines[start_line:end_line])
+                
+                if "no_getter" in field_text:
+                    no_getter = True
+                if "no_setter" in field_text:
+                    no_setter = True
+    except:
+        pass
+    
+    return no_getter, no_setter
 
 def make_struct_constructor(cursor):
     if cursor.kind != cindex.CursorKind.STRUCT_DECL:
@@ -146,9 +183,11 @@ def make_struct_constructor(cursor):
         return "", []
 
     fields = []
+    field_attrs = {}
     for child in cursor.get_children():
         if child.kind == cindex.CursorKind.FIELD_DECL:
             fields.append((child.type, child.spelling))
+            field_attrs[child.spelling] = get_field_attributes(child)
 
     names = [(struct_name, f"_type_mila_{struct_name}_new")]
     pre_lines = []
@@ -158,6 +197,8 @@ def make_struct_constructor(cursor):
              f"    {struct_name}* tmp = ({struct_name}*)malloc(sizeof({struct_name}));"]
 
     for i, (ftype, fname) in enumerate(fields):
+        no_getter, no_setter = field_attrs.get(fname, (False, False))
+        
         if ftype.kind == cindex.TypeKind.CONSTANTARRAY:
             ftype = type("cindex.Type", (object,), {
                 "kind": ftype.kind,
@@ -166,40 +207,47 @@ def make_struct_constructor(cursor):
                 "spelling": remove_array_sizes(ftype.spelling)
             })
         fname_access = f"(({struct_name}*)(argv[0]->v))->"
-        names.append((f"{struct_name}.get_{fname}", f"_type_mila_{struct_name}_get_{fname}"))
-        names.append((f"{struct_name}.set_{fname}", f"_type_mila_{struct_name}_set_{fname}"))
-        pre_lines.extend([
-            f"Value* _type_mila_{struct_name}_get_{fname}(Env* env, int argc, Value** argv) {{",
-            f"    if (argc != 1) verror(\"{struct_name}.get_{fname}({struct_name} s): Expected 1 argument!\");",
-            f"    return {c_to_mila.get(ftype.spelling, 'vopaque(' + ('&' if not ftype.spelling.endswith('*') else '' ) + '{value})').format(value=fname_access+fname)};"
-             "}",
-             ""
-        ])
-        pre_lines.extend([
-            f"Value* _type_mila_{struct_name}_set_{fname}(Env* env, int argc, Value** argv) {{",
-            f"    if (argc != 2) verror(\"{struct_name}.get_{fname}({struct_name} s, {ftype.spelling} {fname}): Expected 2 arguments!\");",
-            f"    {fname_access+fname} = {mila_to_c.get(ftype.spelling, '{value}').format(value=f'argv[1]')};"
-            if ftype.kind != cindex.TypeKind.CONSTANTARRAY else
-            (   f"    memcpy({fname_access+fname}, {mila_to_c.get(ftype.spelling, '{value}').format(value=f'argv[1]')}, sizeof({fname_access+fname}));"
-                if not ftype.spelling.startswith("char") else
-                f"    strncpy({fname_access+fname}, {mila_to_c.get(ftype.spelling, '{value}').format(value=f'argv[1]')}, sizeof({fname_access+fname}));"
-            ),
-             "    return vnull();",
-             "}",
-             ""
-        ])
+        
+        if not no_getter:
+            names.append((f"{struct_name}.get_{fname}", f"_type_mila_{struct_name}_get_{fname}"))
+            pre_lines.extend([
+                f"Value* _type_mila_{struct_name}_get_{fname}(Env* env, int argc, Value** argv) {{",
+                f"    if (argc != 1) verror(\"{struct_name}.get_{fname}({struct_name} s): Expected 1 argument!\");",
+                f"    return {c_to_mila.get(ftype.spelling, 'vopaque(' + ('&' if not ftype.spelling.endswith('*') else '' ) + '{value})').format(value=fname_access+fname)};"
+                 "}",
+                 ""
+            ])
+        
+        if not no_setter:
+            names.append((f"{struct_name}.set_{fname}", f"_type_mila_{struct_name}_set_{fname}"))
+            pre_lines.extend([
+                f"Value* _type_mila_{struct_name}_set_{fname}(Env* env, int argc, Value** argv) {{",
+                f"    if (argc != 2) verror(\"{struct_name}.get_{fname}({struct_name} s, {ftype.spelling} {fname}): Expected 2 arguments!\");",
+                f"    {fname_access+fname} = {mila_to_c.get(ftype.spelling, '{value}').format(value=f'argv[1]')};"
+                if ftype.kind != cindex.TypeKind.CONSTANTARRAY or cursor.referenced.kind == cindex.CursorKind.STRUCT_DECL else
+                (   f"    memcpy({fname_access+fname}, {mila_to_c.get(ftype.spelling, '{value}').format(value=f'argv[1]')}, sizeof({fname_access+fname}));"
+                    if not ftype.spelling.startswith("char") else
+                    f"    strncpy({fname_access+fname}, {mila_to_c.get(ftype.spelling, '{value}').format(value=f'argv[1]')}, sizeof({fname_access+fname}));"
+                ),
+                 "    return vnull();",
+                 "}",
+                 ""
+            ])
+        
         # Handle arrays
         if ftype.kind == cindex.TypeKind.CONSTANTARRAY:
             size = ftype.get_array_size()
             str_ftype = normalize_arrays(ftype).spelling
             str_ftype = mila_to_c.get(str_ftype, f"{{value}}->v").format(value=f"argv[{i}]")
-            # Use memcpy from argv[i] opaque value
             if ftype.spelling.startswith("char"):
                 lines.append(f"    strncpy(tmp->{fname}, {str_ftype}, sizeof(tmp->{fname}));")
             else:
                 lines.append(f"    memcpy(tmp->{fname}, {str_ftype}, sizeof(tmp->{fname}));")
 
-
+        elif ftype.kind == cindex.TypeKind.RECORD:
+            lines.append(
+                f"    memcpy(&tmp->{fname}, argv[{i}]->v, sizeof(tmp->{fname}));"
+            )
         # Handle nested structs
         elif ftype.kind == cindex.TypeKind.RECORD and ftype.get_declaration().kind == cindex.CursorKind.STRUCT_DECL:
             nested_name = ftype.spelling or ftype.get_declaration().spelling
@@ -360,9 +408,8 @@ Value* native_mila_{name}(Env* e, int argc, Value** argv) {{
     if(argc != {len(params)})
         return verror("{name}: wrong arg count");
     {ret}* res = ({ret}*)malloc(sizeof({ret})); 
-    {ret} tmp = {name}(\n        {',\n        '.join(arg_list)}\n    );
-    memcpy(res, &tmp, sizeof({ret}));
-    return vopaque(res);
+    *res = {name}(\n        {',\n        '.join(arg_list)}\n    );
+    return vowned_opaque_extra(res, NULL, "struct {ret}");
 }}
 """
     return f"""
@@ -433,13 +480,20 @@ def gen_wrap(file_path, module_name=None):
 
 def parse_functions(filename):
     index = cindex.Index.create()
-    tu = index.parse(filename, args=["-I.", "-nostdinc"])
+    tu = index.parse(filename,
+        args=["-I.", "-nostdinc"],
+        options=cindex.TranslationUnit.PARSE_DETAILED_PROCESSING_RECORD
+    )
 
     collect_types(tu.cursor)
 
     functions = []
 
-    def visit(node):
+    macro_locations = {}  # Map (line, col) -> macro name
+    expression_types = {} # Map (line, col) -> C type string
+
+
+    def visit(node, parent_node=None):
         if node.kind == cindex.CursorKind.FUNCTION_DECL:
 
             functions.append({
@@ -452,8 +506,74 @@ def parse_functions(filename):
                 ]
             })
 
+        elif node.kind == cindex.CursorKind.MACRO_INSTANTIATION:
+            loc = node.location
+            if loc.file and loc.file.name == filename:
+                macro_locations[(loc.line, loc.column)] = node.spelling
+
+        # Step 2: Log types of real expressions evaluated at those same locations
+        # We ignore unexposed or invalid types to get the true calculated C type
+        elif node.type and node.type.kind != cindex.TypeKind.INVALID:
+            loc = node.location
+            if loc.file and loc.file.name == filename:
+                # Store the evaluated text type (e.g. "int")
+                expression_types[(loc.line, loc.column)] = node.type.spelling
+
+
+        # During your AST traversal:
+        elif node.kind == cindex.CursorKind.MACRO_INSTANTIATION:
+            # Safe check: use the parent passed down from the recursive traversal
+            if parent_node and hasattr(parent_node, 'type') and parent_node.type.spelling:
+                print(f"Macro {node.spelling} used in a context of type: {parent_node.type.spelling}")
+            else:
+                # Fallback: check if the node's built-in parent attributes exist
+                actual_parent = node.semantic_parent or node.lexical_parent
+                if actual_parent and hasattr(actual_parent, 'type'):
+                    print(f"Macro {node.spelling} used in a context of type: {actual_parent.type.spelling}")
+                else:
+                    print(f"Macro {node.spelling} used in an un-typed context.")
+
+
+
+        elif node.kind == cindex.CursorKind.MACRO_DEFINITION:
+            # print(f"Found Macro: {node.displayname}")
+            # print(f"  Kind: {node.kind.name}")
+            # print(f"  Location: Line {node.location.line}, Col {node.location.column}")
+
+            # Tokenize the macro to extract its value or arguments
+            tokens = list(node.get_tokens())
+            name = tokens[0]
+            args = []
+            body = []
+            if tokens:
+                in_args = False
+                macro = [t.spelling for t in tokens[1:]]
+                i = 0
+                while i < len(macro):
+                    if macro[i] == '(' and not in_args and not args:
+                        in_args = True
+                    elif in_args and macro[i] == '(':
+                        in_args = False
+                        body.extend(args)
+                        args.clear()
+                    elif in_args and macro[i] == ')':
+                        in_args = False
+                    elif in_args and macro[i] != ')':
+                        if macro[i].isalnum():
+                            args.append(macro[i])
+                    else:
+                        body.append(macro[i])
+                    i += 1
+            # print("  Args:", ", ".join(args))
+            # print("  Body:", " ".join(body))
+
         for c in node.get_children():
-            visit(c)
+            visit(c, node)
+
+    for (line, col), macro_name in macro_locations.items():
+        # Look up what the type engine resolved at this exact coordinate
+        inferred_type = expression_types.get((line, col), "unknown")
+        print(f"Macro '{macro_name}' instantiated at line {line}, col {col} resolves to type: {inferred_type}")
 
     visit(tu.cursor)
     return functions

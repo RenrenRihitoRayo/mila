@@ -192,7 +192,7 @@ def make_man_page(name, sig, synopsis, desc):
 .EE
 .SH DESCRIPTION
 .EX
-{repr(desc)[1:-1]}
+{desc}
 .EE
 .SH SEE ALSO
 .BR mila (1)

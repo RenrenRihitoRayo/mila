@@ -856,7 +856,7 @@ Value *native_fread_all(Env *env, int argc, Value **argv) {
     if (!buf)
         return verror("Coudlnt allocate, file too big?");
 
-    size_t read_bytes = fread(buf, 1, n, f);
+    ssize_t read_bytes = fread(buf, 1, n, f);
     if (read_bytes < 0) {
         mila_free(buf);
         return verror("fread_all in fread: %s", strerror(errno));

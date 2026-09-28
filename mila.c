@@ -7780,7 +7780,7 @@ Value *eval_statement(Src *s, Env *env) {
             return vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR,
                                      "Expected object to have a name!");
         }
-        Value *obj;
+        Value *obj = NULL;
         if (!is_keyword_at(s, "with"))
             obj = call_native_with(env, native_new_dict, NULL);
         else {
@@ -7793,9 +7793,8 @@ Value *eval_statement(Src *s, Env *env) {
                 mila_free(name);
                 return res;
             }
-            obj = call_native_with(env, native_new_dict, NULL);
             Value *with_obj = env_get(env, obj_name);
-            if (!obj) {
+            if (!with_obj) {
                 Value *res = vtagged_error_pos(
                     get_pos(s), E_RUNTIME,
                     "Cannot build on top of variable `%s` as it doesnt exist!",
@@ -7805,39 +7804,8 @@ Value *eval_statement(Src *s, Env *env) {
                 return res;
             } else if (IS_ERROR(obj))
                 return obj;
-
-            KVPair *entries = NULL;
-            size_t count = 0, capacity = 16;
-            entries = (KVPair *)mila_malloc(capacity * sizeof(KVPair));
-            if (!entries)
-                return NULL;
-
-            // Collect all entries
-            for (size_t i = 0; i < ((Dict *)with_obj->v)->capacity; i++) {
-                DictEntry *entry = ((Dict *)with_obj->v)->buckets[i];
-                while (entry) {
-                    if (count >= capacity) {
-                        capacity *= 2;
-                        KVPair *tmp = (KVPair *)realloc(
-                            entries, capacity * sizeof(KVPair));
-                        if (!tmp) {
-                            mila_free(entries);
-                            return NULL;
-                        }
-                        entries = tmp;
-                    }
-                    entries[count].key = entry->key;
-                    entries[count].value = entry->value;
-                    count++;
-                    entry = entry->next;
-                }
-            }
-
-            for (size_t i = count; i > 0; i--) {
-                dict_set_raw((Dict *)obj->v, entries[i - 1].key,
-                             entries[i - 1].value);
-            }
-            mila_free(entries);
+            obj = val_copy(with_obj);
+            dict_set_str((Dict*)GET_OPAQUE(obj), "_super", with_obj);
             mila_free(obj_name);
         }
         if (IS_ERROR(obj)) {

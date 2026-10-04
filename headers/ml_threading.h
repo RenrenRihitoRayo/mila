@@ -1,7 +1,7 @@
 // This project is licensed under the GNU Affero General Public License
 #pragma once
 
-#include "../mila.h"
+#include "mila.h"
 #include <pthread.h>
 
 typedef struct CGenData CGenData;

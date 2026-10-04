@@ -32,6 +32,9 @@ debug-asan: $(files)
 lib: $(files)
 	$(cc) $(libraries) $(cflags_lib) -O3 -shared -fPIC mila.c -o libmila.so
 
+lib-debug: $(files)
+	$(cc) $(libraries) $(cflags_lib) -O0 -shared -fPIC mila.c -o libmila.so -fsanitize=address
+
 libstatic: $(files)
 	$(cc) $(libarries) $(cflags_lib) -O3 -c mila.c -o mila.so -DML_NO_DL
 	ar rcs libmila.a mila.so

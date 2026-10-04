@@ -7,9 +7,6 @@
 #include <stddef.h>
 #include <stdlib.h>
 
-#define ITERATE_LIST(x) \
-    for (LLNode *current = (x)->head; current != NULL; current = current->next)
-
 typedef struct LLNode {
     Value *value;
     struct LLNode *next;

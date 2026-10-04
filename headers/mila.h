@@ -507,6 +507,13 @@ double get_unix_timestamp(void);
 // ================= NOT SO PUBLIC APIS (or spicy api stuff, depends on your
 // mood)
 
+#define ITERATE_DICT(dict)                                                     \
+    for (size_t _i = 0; _i < (dict)->capacity; ++_i)                           \
+        for (DictEntry *entry = (dict)->buckets[_i]; entry; entry = entry->next)
+
+#define ITERATE_LIST(x) \
+    for (LLNode *current = (x)->head; current != NULL; current = current->next)
+
 // THESE ARE INTERNAL
 #define GET_ERROR_TYPENAME(val)                                         \
     (val ? (val->type == T_TAGGED_ERROR                                        \

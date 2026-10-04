@@ -18,8 +18,6 @@
 #include "blr.c"
 #include "ml_dict.c"
 #include "ml_primitives.c"
-// #include <stddef.h>
-// #include <sys/types.h>
 #if !(defined(__GNUC__) || defined(__clang__))
 #error "MiLa only supports GCC and Clang."
 #endif
@@ -7985,6 +7983,7 @@ Value *eval_str(char *src, Env *env) {
         ErrorType err_t = GET_ERROR_TYPE(res);
         char *text = NULL;
         Value *ret = vtagged_coded_error(err_t, IS_ERROR_TAGGED(res) ? GET_TAGGED_ERROR(res)->return_code : -1, "Error in line %zu column %zu\n%s", last_pos.line, last_pos.column, text=indent(err, 2));
+        src_free(S);
         val_release(res);
         mila_free(text);
         return ret;

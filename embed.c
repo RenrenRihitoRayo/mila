@@ -1,5 +1,4 @@
 // tell MiLa to not be standalone
-#include "mila.h"
 #define ML_NO_MAIN
 // so we dont need -lm
 #define ML_NO_LIBM

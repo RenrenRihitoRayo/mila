@@ -1,0 +1,112 @@
+if (file.is_file(file.resolve("./native/mila-termios.so"))) {
+    load("./native/mila-termios.so");
+} else {
+    report_tagged(E_RUNTIME, "Native library 'mila-termios.so' is not available.\nHave you compiled native libraries yet?");
+}
+
+object ansi {
+    var _cursor_hide = "\033[?25l";
+    var _cursor_show = "\033[?25h";
+    var _cursor_move = "\033[${line};${column}H";
+    var _cursor_rel_move_up = "\033[lA";
+    var _cursor_rel_move_down = "\033[lB";
+    var _cursor_rel_move_right = "\033[cC";
+    var _cursor_rel_move_left = "\033[cD";
+
+    var colors = [@
+        "black"    = 30,
+        "red"      = 31,
+        "green"    = 32,
+        "yellow"   = 33,
+        "blue"     = 34,
+        "magenta"  = 35,
+        "cyan"     = 36,
+        "white"    = 37,
+        "default"  = 39,
+        "bblack"   = 90,
+        "bred"     = 91,
+        "bgreen"   = 92,
+        "byellow"  = 93,
+        "bblue"    = 94,
+        "bmagenta" = 95,
+        "bcyan"    = 96,
+        "bwhite"   = 97
+    ];
+
+    var styles = [@
+        "bold" = 1,
+        "dim" = 2,
+        "italic" = 3,
+        "underline" = 4,
+        "blinking" = 5,
+        "inverse" = 7,
+        "hidden" = 8,
+        "strikethrough" = 9
+    ];
+
+    fn cursor_show():[_cursor_show] {
+        print(_cursor_show);
+    }
+    fn cursor_hide():[_cursor_hide] {
+        print(_cursor_hide);
+    }
+    fn cursor_move(x, y):[_cursor_move] {
+        print(str.substitute(
+            "column", x,
+            "line", y,
+            _cursor_move
+        ));
+    }
+    fn move_rel_right(cols):[_cursor_rel_move_right] {
+        print(str.patch(_cursor_rel_move_right, "c", cast.str(cols)));
+    }
+    fn move_rel_left(cols):[_cursor_rel_move_left] {
+        print(str.patch(_cursor_rel_move_left, "c", cast.str(cols)));
+    }
+    fn move_rel_up(lines):[_cursor_rel_move_up] {
+        print(str.patch(_cursor_rel_move_up, "l", cast.str(lines)));
+    }
+    fn move_rel_down(lines):[_cursor_rel_move_down] {
+        print(str.patch(_cursor_rel_move_down, "l", cast.str(lines)));
+    }
+    fn bell() {
+        print("\a");
+    }
+    fn set_fg_color(color) {
+        print("\033[" + color + "m");
+    }
+    fn set_bg_color(color) {
+        print("\033[" + (color + 10) + "m");
+    }
+    fn reset() {
+        print("\033[0m");
+    }
+    fn set_style(code) {
+        print("\033[" + code + "m");
+    }
+    fn reset_style(code) {
+        if (code != 6) {
+            print("\033[" + (code + 20) + "m");
+        }
+    }
+}
+
+if (!__importer__) {
+    foreach color : dict.keys(ansi:?colors) {
+        ansi::set_bg_color((ansi:?colors)[color]);
+        print("bg", color);
+        ansi::reset();
+        ansi::set_fg_color((ansi:?colors)[color]);
+        print(" fg", color)
+        ansi::reset();
+        println();
+    }
+    foreach style : dict.keys(ansi:?styles) {
+        ansi::set_style((ansi:?styles)[style]);
+        print(style);
+        ansi::reset();
+        println("", style);
+    }
+}
+
+return ansi;

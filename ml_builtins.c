@@ -23,6 +23,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <uchar.h>
 
@@ -48,13 +49,13 @@
 
 #include <dirent.h>
 #include <dlfcn.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <termios.h>
 #include <unistd.h>
-#include <errno.h>
 
 #include <time.h>
 
@@ -215,13 +216,13 @@ Value *native_max(Env *env, int argc, Value **argv) {
     if (strcmp(GET_TYPENAME(argv[0]), "list") != 0)
         return verror("max(lst): Expected first argument to be a list");
     // 1 because source[0] is the iter length.
-    Value* max = NULL;
+    Value *max = NULL;
     ITERATE_LIST((LinkedList *)GET_OPAQUE(argv[0])) {
         if (!max) {
             max = current->value;
             continue;
         }
-        Value* res = binary_op(current->value, BMethodGreat, max);
+        Value *res = binary_op(current->value, BMethodGreat, max);
         if (is_truthy(res)) {
             max = current->value;
         }
@@ -236,13 +237,13 @@ Value *native_min(Env *env, int argc, Value **argv) {
     if (strcmp(GET_TYPENAME(argv[0]), "list") != 0)
         return verror("max(lst): Expected first argument to be a list");
     // 1 because source[0] is the iter length.
-    Value* min = NULL;
+    Value *min = NULL;
     ITERATE_LIST((LinkedList *)GET_OPAQUE(argv[0])) {
         if (!min) {
             min = current->value;
             continue;
         }
-        Value* res = binary_op(current->value, BMethodLess, min);
+        Value *res = binary_op(current->value, BMethodLess, min);
         if (is_truthy(res)) {
             min = current->value;
         }
@@ -255,16 +256,19 @@ Value *native_reduce(Env *env, int argc, Value **argv) {
     if (argc > 3)
         return verror("reduce(lst, fun, start): Expected at most 3 arguments!");
     if (argc < 2)
-        return verror("reduce(lst, fun, start): Expected at least 2 arguments!");
+        return verror(
+            "reduce(lst, fun, start): Expected at least 2 arguments!");
     if (strcmp(GET_TYPENAME(argv[0]), "list") != 0)
         return verror("reduce(lst, fun): Expected first argument to be a list");
     if (GET_TYPE(argv[1]) != T_FUNCTION && GET_TYPE(argv[1]) != T_NATIVE)
         return verror(
             "reduce(lst, fun): Expected second argument to be a function");
-    Value* state = argc == 3 ? val_retain(argv[2]) : vint(0);
+    Value *state = argc == 3 ? val_retain(argv[2]) : vint(0);
     ITERATE_LIST((LinkedList *)GET_OPAQUE(argv[0])) {
-        state = call_function_with(env, argv[1], state, val_retain(current->value), NULL);
-        if (IS_ERROR(state)) break; // short circuit on errors
+        state = call_function_with(env, argv[1], state,
+                                   val_retain(current->value), NULL);
+        if (IS_ERROR(state))
+            break; // short circuit on errors
     }
     return state;
 }
@@ -499,8 +503,7 @@ Value *native_fdopen(Env *env, int argc, Value **argv) {
     if (!mila_search_path) {
         char *path = path_list_find(mila_search_path, GET_STRING(argv[0]));
         if (!path) {
-            return verror(
-                "fdopen(filedescriptor, mode) did not find the file");
+            return verror("fdopen(filedescriptor, mode) did not find the file");
         }
     }
 
@@ -774,7 +777,7 @@ Value *native_freadline(Env *env, int argc, Value **argv) {
 
     int c;
 
-    while ((c = fgetc((FILE*)GET_OPAQUE(argv[0]))) != EOF && c != '\n') {
+    while ((c = fgetc((FILE *)GET_OPAQUE(argv[0]))) != EOF && c != '\n') {
         if (length + 1 >= capacity) {
             capacity *= 2;
 
@@ -956,7 +959,7 @@ Value *native_report(Env *env, int argc, Value **argv) {
     (void)env;
     if (argc == 1 && argv[0]->type == T_STRING)
         return verror("%s", GET_STRING(argv[0]));
-    else 
+    else
         return verror("No details given.");
     abort(); // UNREACHABLE
 }
@@ -967,7 +970,8 @@ Value *native_report_tagged(Env *env, int argc, Value **argv) {
         return vtagged_error((ErrorType)GET_INTEGER(argv[0]), "%s",
                              GET_STRING(argv[1]));
     } else if (argc == 1) {
-        return vtagged_error((ErrorType)GET_INTEGER(argv[0]), "No details given.");
+        return vtagged_error((ErrorType)GET_INTEGER(argv[0]),
+                             "No details given.");
     } else
         return verror(
             "report(tag, message): Invalid number of arguments given.");
@@ -1125,18 +1129,18 @@ Value *native_require(Env *env, int argc, Value **argv) {
         if (GET_TYPE(res) == T_ERROR) {
             return res;
         }
-        mila_free(path);
         env_free(frame);
 #ifndef ML_NO_THREADING
         pthread_mutex_lock(&mila_cached_modules_lock);
 #endif
         val_release(call_native_with(NULL, native_set_dict,
                                      val_retain(mila_cached_modules),
-                                     vstring_dup(path), val_retain(res), NULL));
+                                     vstring_dup(path), res, NULL));
 #ifndef ML_NO_THREADING
         pthread_mutex_unlock(&mila_cached_modules_lock);
 #endif
-
+        mila_free(path);
+        val_release(module);
         return res;
     }
 
@@ -1192,12 +1196,15 @@ Value *native_eval(Env *env, int argc, Value **argv) {
 Value *native_system(Env *env, int argc, Value **argv) {
     (void)env;
     if (argc != 1 || argv[0]->type != T_STRING) {
-        return verror("system(cmd): invalid number of arguments given or incorrect types.");
+        return verror("system(cmd): invalid number of arguments given or "
+                      "incorrect types.");
     }
     if (!system(NULL))
-        return verror("system(cmd): environment does not have a shell for system(3)");
+        return verror(
+            "system(cmd): environment does not have a shell for system(3)");
     int ret = system(GET_STRING(argv[0]));
-    return make_list(vint((ret >> 8) & 0b11111111), vint(ret & 0b11111111), NULL);
+    return make_list(vint((ret >> 8) & 0b11111111), vint(ret & 0b11111111),
+                     NULL);
 }
 #endif // ML_NO_ACE
 
@@ -1330,15 +1337,6 @@ Value *native_str(Env *env, int argc, Value **argv) {
     return vstring_take(as_c_string(argv[0]));
 }
 
-Value *env_free_builtins() {
-    mila_free(dict_meta);
-    mila_free(list_meta);
-    mila_free(file_meta);
-    mila_free(range_meta);
-
-    return NULL;
-}
-
 Value *native_own(Env *e, int argc, Value **argv) {
     (void)e;
     if (argc == 1 && GET_TYPE(argv[0]) == T_OPAQUE) {
@@ -1468,7 +1466,8 @@ Value *native_crandom(Env *env, int argc, Value **argv) {
 Value *native_get_tm_local(Env *env, int argc, Value **argv) {
     if (argc > 1)
         return verror("get_tm_local(t): Expected at most 1 argument!");
-    if (argc == 1 && !is_numeric(argv[0])) return verror("get_tm_local(t): t must be numeric!");
+    if (argc == 1 && !is_numeric(argv[0]))
+        return verror("get_tm_local(t): t must be numeric!");
     time_t time = argc == 0 ? get_unix_timestamp() : to_double(argv[0]);
     struct tm *info = localtime(&time);
     return vopaque(info);
@@ -1477,7 +1476,8 @@ Value *native_get_tm_local(Env *env, int argc, Value **argv) {
 Value *native_get_tm_gmt(Env *env, int argc, Value **argv) {
     if (argc > 1)
         return verror("get_tm_gmt(t): Expected at most 1 argument!");
-    if (argc == 1 && !is_numeric(argv[0])) return verror("get_tm_gmt(t): t must be numeric!");
+    if (argc == 1 && !is_numeric(argv[0]))
+        return verror("get_tm_gmt(t): t must be numeric!");
     time_t time = argc == 0 ? get_unix_timestamp() : to_double(argv[0]);
     struct tm *info = gmtime(&time);
     return vopaque(info);
@@ -1842,44 +1842,73 @@ Value *_nd_get_weakrefs(Env *env, int argc, Value **argv) {
 #include "ml_linux.c"
 #endif
 
+void env_builtins_init() {
+    if (!dict_meta) {
+        dict_meta = val_make_table();
+
+        val_set_method_table(dict_meta, UMethodToString, dict_str);
+        val_set_method_table(dict_meta, UMethodToRepr, dict_repr);
+        val_set_method_table(dict_meta, UMethodFree, free_dict);
+        val_set_method_table(dict_meta, BMethodGetItem, get_dict);
+        val_set_method_table(dict_meta, TMethodSetItem, set_dict);
+        val_set_method_table(dict_meta, UMethodCopy, dict_copy);
+    }
+
+    if (!list_meta) {
+        list_meta = val_make_table();
+
+        val_set_method_table(list_meta, UMethodToRepr, list_repr);
+        val_set_method_table(list_meta, UMethodToString, list_str);
+        val_set_method_table(list_meta, UMethodFree, list_free);
+        val_set_method_table(list_meta, BMethodGetItem, get_list);
+        val_set_method_table(list_meta, TMethodSetItem, set_list);
+        val_set_method_table(list_meta, UMethodStepIterInit, ll_iter_init);
+        val_set_method_table(list_meta, UMethodStepIter, ll_iter_next);
+        val_set_method_table(list_meta, UMethodStepIterClean, ll_iter_cleanup);
+        val_set_method_table(list_meta, UMethodCopy, ll_copy);
+    }
+
+    if (!range_meta) {
+        range_meta = val_make_table();
+
+        val_set_method_table(range_meta, UMethodStepIterInit, range_iter_init);
+        val_set_method_table(range_meta, UMethodStepIter, range_iter_next);
+        val_set_method_table(range_meta, UMethodStepIterClean, range_iter_free);
+        val_set_method_table(range_meta, UMethodFree, range_free);
+        val_set_method_table(range_meta, UMethodToString, range_to_str);
+    }
+
+    if (!istring_meta) {
+        istring_meta = val_make_table();
+
+        val_set_method_table(istring_meta, UMethodToIter, istring_to_iter);
+        val_set_method_table(istring_meta, BMethodGetItem, istring_get);
+        val_set_method_table(istring_meta, UMethodToString, istring_to_str);
+    }
+}
+
+void env_builtins_deinit() {
+    if (dict_meta) {
+        mila_free(dict_meta);
+        dict_meta = NULL;
+    }
+    if (list_meta) {
+        mila_free(list_meta);
+        list_meta = NULL;
+    }
+    if (file_meta) {
+        mila_free(file_meta);
+        file_meta = NULL;
+    }
+    if (range_meta) {
+        mila_free(range_meta);
+        range_meta = NULL;
+    }
+}
+
 void env_register_builtins(Env *g) {
     // === Setup
-
-    dict_meta = val_make_table();
-
-    val_set_method_table(dict_meta, UMethodToString, dict_str);
-    val_set_method_table(dict_meta, UMethodToRepr, dict_repr);
-    val_set_method_table(dict_meta, UMethodFree, free_dict);
-    val_set_method_table(dict_meta, BMethodGetItem, get_dict);
-    val_set_method_table(dict_meta, TMethodSetItem, set_dict);
-    val_set_method_table(dict_meta, UMethodCopy, dict_copy);
-
-    list_meta = val_make_table();
-
-    val_set_method_table(list_meta, UMethodToRepr, list_repr);
-    val_set_method_table(list_meta, UMethodToString, list_str);
-    val_set_method_table(list_meta, UMethodFree, list_free);
-    val_set_method_table(list_meta, BMethodGetItem, get_list);
-    val_set_method_table(list_meta, TMethodSetItem, set_list);
-    val_set_method_table(list_meta, UMethodStepIterInit, ll_iter_init);
-    val_set_method_table(list_meta, UMethodStepIter, ll_iter_next);
-    val_set_method_table(list_meta, UMethodStepIterClean, ll_iter_cleanup);
-    val_set_method_table(list_meta, UMethodCopy, ll_copy);
-
-    range_meta = val_make_table();
-
-    // val_set_method_table(range_meta, UMethodToIter, range_to_iter);
-    val_set_method_table(range_meta, UMethodStepIterInit, range_iter_init);
-    val_set_method_table(range_meta, UMethodStepIter, range_iter_next);
-    val_set_method_table(range_meta, UMethodStepIterClean, range_iter_free);
-    val_set_method_table(range_meta, UMethodFree, range_free);
-    val_set_method_table(range_meta, UMethodToString, range_to_str);
-
-    istring_meta = val_make_table();
-
-    val_set_method_table(istring_meta, UMethodToIter, istring_to_iter);
-    val_set_method_table(istring_meta, BMethodGetItem, istring_get);
-    val_set_method_table(istring_meta, UMethodToString, istring_to_str);
+    env_builtins_init();
 
     // canonical builtins reports version
     env_set_raw(g, "__mila_version",

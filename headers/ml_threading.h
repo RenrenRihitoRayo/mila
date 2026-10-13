@@ -16,9 +16,9 @@ typedef struct {
     Value *result;              /* Result value */
     pthread_t thread_id;        /* POSIX thread ID */
     MThreadID public_thread_id; /* MiLa visible thread ID */
-    char status;                 /* 0 = pending, 1 = running, 2 = done */
-    char is_daemon;              /* Doesnt keep MiLa awake */
-    char is_cancelled;           /* True if thread is cancelled. */
+    char status;                /* 0 = pending, 1 = running, 2 = done */
+    char is_daemon;             /* Doesnt keep MiLa awake */
+    char is_cancelled;          /* True if thread is cancelled. */
 } ThreadContext;
 
 // Note: this stays as is

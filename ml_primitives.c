@@ -138,7 +138,10 @@ Value *list_free(Value *self) {
 }
 
 Value *native_list_append(Env *env, int argc, Value **argv) {
-    if (argc != 2 || strcmp(GET_TYPENAME(argv[0]), "list") != 0) return verror("list.append(lst, item): Expected a list for 1st argument, got %s", GET_TYPENAME(argv[0]));
+    if (argc != 2 || strcmp(GET_TYPENAME(argv[0]), "list") != 0)
+        return verror(
+            "list.append(lst, item): Expected a list for 1st argument, got %s",
+            GET_TYPENAME(argv[0]));
     ll_append(GET_OPAQUE(argv[0]), val_retain(argv[1]));
     return vnull();
 }
@@ -413,7 +416,8 @@ Value *native_str_slice(Env *env, int argc, Value **argv) {
         return verror(
             "str.slice(str, index, len): Expected atleast 2 arguments.");
     if (argc == 3) {
-        return vstring_slice(GET_STRING(argv[0]), GET_INTEGER(argv[1]), GET_INTEGER(argv[2]));
+        return vstring_slice(GET_STRING(argv[0]), GET_INTEGER(argv[1]),
+                             GET_INTEGER(argv[2]));
     } else {
         return vstring_slice(
             GET_STRING(argv[0]), GET_INTEGER(argv[1]),
@@ -545,9 +549,11 @@ Value *native_str_startsw(Env *env, int argc, Value **argv) {
     if (argc != 2)
         return verror("str.startswith(str, pref): Expected 2 arguments!");
     if (GET_TYPE(argv[0]) != T_STRING)
-        return verror("str.startswith(str, pref): Expected str to be a string!");
+        return verror(
+            "str.startswith(str, pref): Expected str to be a string!");
     if (GET_TYPE(argv[1]) != T_STRING)
-        return verror("str.startswith(str, pref): Expected pref to be a string!");
+        return verror(
+            "str.startswith(str, pref): Expected pref to be a string!");
     char *str = GET_STRING(argv[0]);
     char *prefix = GET_STRING(argv[1]);
     if (strncmp(prefix, str, strlen(prefix)) == 0)
@@ -561,7 +567,8 @@ Value *native_str_stripl(Env *env, int argc, Value **argv) {
     if (GET_TYPE(argv[0]) != T_STRING)
         return verror("str.stripl(str): Expected a string!");
     char *str = GET_STRING(argv[0]);
-    while (isspace(*str)) str++;
+    while (isspace(*str))
+        str++;
     return vstring_dup(str);
 }
 
@@ -572,8 +579,9 @@ Value *native_str_stripr(Env *env, int argc, Value **argv) {
         return verror("str.stripr(str): Expected a string!");
     char *str = GET_STRING(argv[0]);
     int end = strlen(str) - 1;
-    while (isspace(str[end])) end--;
-    char* buffer = NULL;
+    while (isspace(str[end]))
+        end--;
+    char *buffer = NULL;
     malloc_sprintf(&buffer, "%.*s", end, str);
     return vstring_take(buffer);
 }
@@ -585,8 +593,9 @@ Value *native_str_isalpha(Env *env, int argc, Value **argv) {
         return verror("str.isalpha(str): Expected a string!");
     char *str = GET_STRING(argv[0]);
     size_t len = strlen(str);
-    for (size_t i=0; i < len; ++i) {
-        if (!isalpha(str[i])) return vbool(0);
+    for (size_t i = 0; i < len; ++i) {
+        if (!isalpha(str[i]))
+            return vbool(0);
     }
     return vbool(1);
 }
@@ -598,8 +607,9 @@ Value *native_str_isalnum(Env *env, int argc, Value **argv) {
         return verror("str.isalnum(str): Expected a string!");
     char *str = GET_STRING(argv[0]);
     size_t len = strlen(str);
-    for (size_t i=0; i < len; ++i) {
-        if (!isalnum(str[i])) return vbool(0);
+    for (size_t i = 0; i < len; ++i) {
+        if (!isalnum(str[i]))
+            return vbool(0);
     }
     return vbool(1);
 }
@@ -611,8 +621,9 @@ Value *native_str_isdigit(Env *env, int argc, Value **argv) {
         return verror("str.isdigit(str): Expected a string!");
     char *str = GET_STRING(argv[0]);
     size_t len = strlen(str);
-    for (size_t i=0; i < len; ++i) {
-        if (!isdigit(str[i])) return vbool(0);
+    for (size_t i = 0; i < len; ++i) {
+        if (!isdigit(str[i]))
+            return vbool(0);
     }
     return vbool(1);
 }
@@ -624,8 +635,9 @@ Value *native_str_isxdigit(Env *env, int argc, Value **argv) {
         return verror("str.isxdigit(str): Expected a string!");
     char *str = GET_STRING(argv[0]);
     size_t len = strlen(str);
-    for (size_t i=0; i < len; ++i) {
-        if (!isxdigit(str[i])) return vbool(0);
+    for (size_t i = 0; i < len; ++i) {
+        if (!isxdigit(str[i]))
+            return vbool(0);
     }
     return vbool(1);
 }
@@ -637,8 +649,9 @@ Value *native_str_isspace(Env *env, int argc, Value **argv) {
         return verror("str.isspace(str): Expected a string!");
     char *str = GET_STRING(argv[0]);
     size_t len = strlen(str);
-    for (size_t i=0; i < len; ++i) {
-        if (!isspace(str[i])) return vbool(0);
+    for (size_t i = 0; i < len; ++i) {
+        if (!isspace(str[i]))
+            return vbool(0);
     }
     return vbool(1);
 }
@@ -650,9 +663,11 @@ Value *native_str_isupper(Env *env, int argc, Value **argv) {
         return verror("str.isupper(str): Expected a string!");
     char *str = GET_STRING(argv[0]);
     size_t len = strlen(str);
-    for (size_t i=0; i < len; ++i) {
-        if (!isalpha(str[i])) continue;
-        if (!isupper(str[i])) return vbool(0);
+    for (size_t i = 0; i < len; ++i) {
+        if (!isalpha(str[i]))
+            continue;
+        if (!isupper(str[i]))
+            return vbool(0);
     }
     return vbool(1);
 }
@@ -664,9 +679,11 @@ Value *native_str_islower(Env *env, int argc, Value **argv) {
         return verror("str.islower(str): Expected a string!");
     char *str = GET_STRING(argv[0]);
     size_t len = strlen(str);
-    for (size_t i=0; i < len; ++i) {
-        if (!isalpha(str[i])) continue;
-        if (!islower(str[i])) return vbool(0);
+    for (size_t i = 0; i < len; ++i) {
+        if (!isalpha(str[i]))
+            continue;
+        if (!islower(str[i]))
+            return vbool(0);
     }
     return vbool(1);
 }
@@ -761,17 +778,15 @@ typedef struct {
     size_t capacity;
 } SplitResult;
 
-
 /* ---------- Common allocation ---------- */
 
-static int split_push(SplitResult *r, const char *buf, size_t len)
-{
+static int split_push(SplitResult *r, const char *buf, size_t len) {
     char *copy;
 
     if (r->count + 1 >= r->capacity) {
         size_t new_capacity = r->capacity ? r->capacity * 2 : 8;
-        char **new_items = mila_realloc(r->items,
-                                   new_capacity * sizeof(*new_items));
+        char **new_items =
+            mila_realloc(r->items, new_capacity * sizeof(*new_items));
 
         if (!new_items)
             return 0;
@@ -793,8 +808,7 @@ static int split_push(SplitResult *r, const char *buf, size_t len)
     return 1;
 }
 
-static void split_destroy(SplitResult *r)
-{
+static void split_destroy(SplitResult *r) {
     size_t i;
 
     for (i = 0; i < r->count; ++i)
@@ -807,8 +821,7 @@ static void split_destroy(SplitResult *r)
     r->capacity = 0;
 }
 
-void str_split_free(char **parts, size_t count)
-{
+void str_split_free(char **parts, size_t count) {
     size_t i;
 
     if (!parts)
@@ -820,8 +833,7 @@ void str_split_free(char **parts, size_t count)
     mila_free(parts);
 }
 
-Value *native_str_wqsplit(Env* env, int argc, Value** argv)
-{
+Value *native_str_wqsplit(Env *env, int argc, Value **argv) {
     const char *s = GET_STRING(argv[0]);
     SplitResult r = {0};
     size_t i = 0;
@@ -860,14 +872,12 @@ Value *native_str_wqsplit(Env* env, int argc, Value** argv)
                     c = s[i++];
                 else
                     c = '\\';
-            }
-            else if (quote) {
+            } else if (quote) {
                 if (c == quote) {
                     quote = 0;
                     continue;
                 }
-            }
-            else if (c == '\'' || c == '"') {
+            } else if (c == '\'' || c == '"') {
                 quote = c;
                 continue;
             }
@@ -906,16 +916,16 @@ Value *native_str_wqsplit(Env* env, int argc, Value** argv)
 
         mila_free(buf);
     }
-    Value* lst = make_list(NULL);
-    for (size_t i=0; i < r.count; ++i) {
-        val_release(call_native_with(env, native_list_append, val_retain(lst), vstring_take(r.items[i]), NULL));
+    Value *lst = make_list(NULL);
+    for (size_t i = 0; i < r.count; ++i) {
+        val_release(call_native_with(env, native_list_append, val_retain(lst),
+                                     vstring_take(r.items[i]), NULL));
     }
     mila_free(r.items);
     return lst;
 }
 
-Value *native_str_cqsplit(Env* env, int argc, Value** argv)
-{
+Value *native_str_cqsplit(Env *env, int argc, Value **argv) {
     const char *s = GET_STRING(argv[0]);
     SplitResult r = {0};
     size_t i = 0;
@@ -941,26 +951,22 @@ Value *native_str_cqsplit(Env* env, int argc, Value** argv)
             char c = s[i];
 
             if (quoted) {
-                if (c == '\\' && s[i+1]) {
+                if (c == '\\' && s[i + 1]) {
                     ++i;
                     c = s[i++];
-                }
-                else if (c == quote) {
+                } else if (c == quote) {
                     if (s[i + 1] == quote) {
                         c = quote;
                         i += 2;
-                    }
-                    else {
+                    } else {
                         ++i;
                         quoted = 0;
                         continue;
                     }
-                }
-                else {
+                } else {
                     ++i;
                 }
-            }
-            else {
+            } else {
                 if (c == ',')
                     break;
                 ++i;
@@ -1013,17 +1019,17 @@ Value *native_str_cqsplit(Env* env, int argc, Value** argv)
 
         break;
     }
-    Value* lst = make_list(NULL);
-    for (size_t i=0; i < r.count; ++i) {
-        val_release(call_native_with(env, native_list_append, val_retain(lst), vstring_take(r.items[i]), NULL));
+    Value *lst = make_list(NULL);
+    for (size_t i = 0; i < r.count; ++i) {
+        val_release(call_native_with(env, native_list_append, val_retain(lst),
+                                     vstring_take(r.items[i]), NULL));
     }
     mila_free(r.items);
     return lst;
 }
 
-Value *native_str_shsplit(Env* env, int argc, Value** argv)
-{
-    const char* s = GET_STRING(argv[0]);
+Value *native_str_shsplit(Env *env, int argc, Value **argv) {
+    const char *s = GET_STRING(argv[0]);
     SplitResult r = {0};
     size_t i = 0;
 
@@ -1046,13 +1052,11 @@ Value *native_str_shsplit(Env* env, int argc, Value** argv)
             if (in_braces) {
                 if (c == '}') {
                     in_braces--;
-                }
-                else if (c == '{') {
+                } else if (c == '{') {
                     in_braces++;
                 }
                 ++i;
-            }
-            else if (quote) {
+            } else if (quote) {
                 if (c == quote) {
                     quote = 0;
                     ++i;
@@ -1064,24 +1068,20 @@ Value *native_str_shsplit(Env* env, int argc, Value** argv)
                     if (s[i + 1]) {
                         c = s[i + 1];
                         i += 2;
-                    }
-                    else {
+                    } else {
                         ++i;
                     }
                 } else if (c == '\\' && quote == '\'') {
                     if (s[i + 1]) {
                         c = s[i + 1];
                         i += 2;
-                    }
-                    else {
+                    } else {
                         ++i;
                     }
-                }
-                else {
+                } else {
                     ++i;
                 }
-            }
-            else {
+            } else {
                 if (isspace((unsigned char)c)) {
                     if (in_word)
                         break;
@@ -1102,19 +1102,16 @@ Value *native_str_shsplit(Env* env, int argc, Value** argv)
                     in_braces = 1;
                     c = s[i];
                     i += 1;
-                }
-                else if (c == '\\') {
+                } else if (c == '\\') {
                     in_word = 1;
 
                     if (s[i + 1]) {
                         c = s[i + 1];
                         i += 2;
-                    }
-                    else {
+                    } else {
                         ++i;
                     }
-                }
-                else {
+                } else {
                     in_word = 1;
                     ++i;
                 }
@@ -1154,9 +1151,10 @@ Value *native_str_shsplit(Env* env, int argc, Value** argv)
         while (s[i] && isspace((unsigned char)s[i]))
             ++i;
     }
-    Value* lst = make_list(NULL);
-    for (size_t i=0; i < r.count; ++i) {
-        val_release(call_native_with(env, native_list_append, val_retain(lst), vstring_take(r.items[i]), NULL));
+    Value *lst = make_list(NULL);
+    for (size_t i = 0; i < r.count; ++i) {
+        val_release(call_native_with(env, native_list_append, val_retain(lst),
+                                     vstring_take(r.items[i]), NULL));
     }
     mila_free(r.items);
     return lst;

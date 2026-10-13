@@ -69,24 +69,25 @@ const char *MILA_ERROR_NAMES[] = {
     "Exit",
 };
 const char *MILA_TYPE_NAMES[] = {
-    "null",     "int",    "uint",     "float",        "string",  "bool",
-    "function", "native", "opaque",   "owned_opaque", "env", "return",  "none",
-    "error",    "break",  "continue", "tagged_error", "arg_end",
+    "null",     "int",    "uint",   "float",        "string",       "bool",
+    "function", "native", "opaque", "owned_opaque", "env",          "return",
+    "none",     "error",  "break",  "continue",     "tagged_error", "arg_end",
 };
-const char *MILA_OP_NAME[] = {"Nop",
-                              "TMethodBinop",
-                              "BMethodGetItem",
-                              "TMethodSetItem",
-                              "UMethodToString",
-                              "UMethodToRepr",
-                              "UMethodToIter",
-                              "UMethodStepIter",
-                              "UMethodStepIterInit",
-                              "UMethodStepIterClean",
-                              "UMethodToGen",
-                              "UMethodFree",
-                              "UMethodKill",
-                              "UMethodCopy",
+const char *MILA_OP_NAME[] = {
+    "Nop",
+    "TMethodBinop",
+    "BMethodGetItem",
+    "TMethodSetItem",
+    "UMethodToString",
+    "UMethodToRepr",
+    "UMethodToIter",
+    "UMethodStepIter",
+    "UMethodStepIterInit",
+    "UMethodStepIterClean",
+    "UMethodToGen",
+    "UMethodFree",
+    "UMethodKill",
+    "UMethodCopy",
 };
 const int MILA_OP_COUNT = sizeof(MILA_OP_NAME) / sizeof(MILA_OP_NAME[0]);
 const int MILA_TYPE_COUNT = T_ARG_END;
@@ -435,7 +436,8 @@ void free_cleanup_registry(CleanupRegistry *registry) {
 #include <stdio.h>
 #include <string.h>
 
-__attribute__((malloc, alloc_size(1), returns_nonnull)) void *mila_malloc(size_t size) {
+__attribute__((malloc, alloc_size(1),
+               returns_nonnull)) void *mila_malloc(size_t size) {
     void *ptr = malloc(size);
     if (!ptr)
         return NULL;
@@ -443,7 +445,10 @@ __attribute__((malloc, alloc_size(1), returns_nonnull)) void *mila_malloc(size_t
     return ptr;
 }
 void mila_free(void *ptr_in) { free(ptr_in); }
-__attribute__((malloc, alloc_size(2), returns_nonnull)) void *mila_realloc(void *ptr, size_t size) { return realloc(ptr, size); }
+__attribute__((malloc, alloc_size(2), returns_nonnull)) void *
+mila_realloc(void *ptr, size_t size) {
+    return realloc(ptr, size);
+}
 
 void float_to_string(float f, char *buf, size_t bufsize) {
     // Step 1: try %g with max precision
@@ -661,7 +666,7 @@ Value *val_copy(Value *src) {
 }
 
 Value *val_new(ValueType t) {
-    Value *p = (Value*)mila_malloc(sizeof(Value));
+    Value *p = (Value *)mila_malloc(sizeof(Value));
     p->type = t;
     p->refcount = 1;
     p->type_name = NULL;
@@ -704,7 +709,8 @@ FN_UNUSED void val_set_method_table(MethodTable *v, MethodType t, void *func) {
 // Helpers to create typed values or check their truthiness
 
 FN_UNUSED int is_truthy(Value *value) {
-    if (!value) return 0;
+    if (!value)
+        return 0;
     switch (GET_TYPE(value)) {
     case T_INT:
         return GET_INTEGER(value) ? 1 : 0;
@@ -721,8 +727,7 @@ FN_UNUSED int is_truthy(Value *value) {
     case T_NATIVE:
         return 1;
     case T_OPAQUE: {
-        if (value->type_name &&
-            strcmp(value->type_name, "dict") == 0) {
+        if (value->type_name && strcmp(value->type_name, "dict") == 0) {
 #ifdef MILA_DEBUG
             printf("  ?? Recieved candidate for overloading!\n  `");
             print_value(value);
@@ -737,8 +742,7 @@ FN_UNUSED int is_truthy(Value *value) {
                 val_release(tmp);
                 return res;
             }
-        } else if (value->type_name &&
-            strcmp(value->type_name, "list") == 0) {
+        } else if (value->type_name && strcmp(value->type_name, "list") == 0) {
             return ((LinkedList *)GET_OPAQUE(value))->size;
         }
         return GET_OPAQUE(value) ? 1 : 0;
@@ -1206,12 +1210,12 @@ Value *vbreak() { return val_new(T_BREAK); }
 Value *vcontinue() { return val_new(T_CONTINUE); }
 Value *vcontinue_step(unsigned long steps) {
     Value *v = val_new(T_CONTINUE);
-    v->v = (void*)steps;
+    v->v = (void *)steps;
     return v;
 }
 Value *vbreak_step(unsigned long steps) {
     Value *v = val_new(T_CONTINUE);
-    v->v = (void*)steps;
+    v->v = (void *)steps;
     return v;
 }
 
@@ -1243,10 +1247,10 @@ __attribute__((format(printf, 2, 3))) Value *vtagged_error(ErrorType err,
     va_end(ap);
     Value *v = val_new(T_TAGGED_ERROR);
     v->v = mila_malloc(sizeof(TaggedError));
-    ((TaggedError*)v->v)->message = buf;
-    ((TaggedError*)v->v)->type = err;
-    ((TaggedError*)v->v)->pos = (Pos){0, 0};
-    ((TaggedError*)v->v)->return_code = -1;
+    ((TaggedError *)v->v)->message = buf;
+    ((TaggedError *)v->v)->type = err;
+    ((TaggedError *)v->v)->pos = (Pos){0, 0};
+    ((TaggedError *)v->v)->return_code = -1;
     return v;
 }
 
@@ -1308,10 +1312,10 @@ vtagged_error_pos(Pos pos, ErrorType err, char *fmt, ...) {
     va_end(ap);
     Value *v = val_new(T_TAGGED_ERROR);
     v->v = mila_malloc(sizeof(TaggedError));
-    ((TaggedError*)v->v)->pos = pos;
-    ((TaggedError*)v->v)->message = buf;
-    ((TaggedError*)v->v)->type = err;
-    ((TaggedError*)v->v)->return_code = -1;
+    ((TaggedError *)v->v)->pos = pos;
+    ((TaggedError *)v->v)->message = buf;
+    ((TaggedError *)v->v)->type = err;
+    ((TaggedError *)v->v)->return_code = -1;
     return v;
 }
 
@@ -1343,9 +1347,9 @@ vtagged_coded_error(ErrorType err, int ret_code, char *fmt, ...) {
     va_end(ap);
     Value *v = val_new(T_TAGGED_ERROR);
     v->v = mila_malloc(sizeof(TaggedError));
-    ((TaggedError*)v->v)->message = buf;
-    ((TaggedError*)v->v)->type = err;
-    ((TaggedError*)v->v)->return_code = ret_code;
+    ((TaggedError *)v->v)->message = buf;
+    ((TaggedError *)v->v)->type = err;
+    ((TaggedError *)v->v)->return_code = ret_code;
     return v;
 }
 
@@ -1381,7 +1385,7 @@ __attribute__((format(printf, 1, 2))) Value *vstring_fmt(char *fmt, ...) {
 
 Value *vint(long x) {
     Value *v = val_new(T_INT);
-    v->v = (void*)x;
+    v->v = (void *)x;
     memcpy(&(v->v), &x, sizeof(long));
 
     return v;
@@ -1417,27 +1421,27 @@ Value *vstring_take(char *s) {
     return v;
 }
 
-MethodTable* venv_mtable = NULL;
+MethodTable *venv_mtable = NULL;
 
-Value *venv_set_item(Value* self, Value* name, Value* item) {
-    Env* env = (Env*)GET_OPAQUE(self);
+Value *venv_set_item(Value *self, Value *name, Value *item) {
+    Env *env = (Env *)GET_OPAQUE(self);
     env_set_local(env, GET_STRING(name), item);
     return NULL;
 }
 
-Value *venv_get_item(Value* self, Value* name) {
-    Env* env = (Env*)GET_OPAQUE(self);
-    Value *v = env_get(env, GET_STRING(name)) ;
+Value *venv_get_item(Value *self, Value *name) {
+    Env *env = (Env *)GET_OPAQUE(self);
+    Value *v = env_get(env, GET_STRING(name));
     return v;
 }
 
-Value *venv_repr(Value* self) {
+Value *venv_repr(Value *self) {
     return vstring_fmt("<env:%p>", GET_OPAQUE(self));
 }
 
-Value *venv(Env* e) {
+Value *venv(Env *e) {
     Value *v = val_new(T_ENV);
-    v->v = (void* )e;
+    v->v = (void *)e;
 
     if (!venv_mtable) {
         venv_mtable = val_make_table();
@@ -2072,7 +2076,8 @@ int print_value(Value *v) {
         Value *fn = dict_get_str((Dict *)GET_OPAQUE(v), ":display");
         if (fn) {
             Value *res = call_function_with(NULL, fn, val_retain(v), NULL);
-            if (IS_ERROR(res)) // NOTE: we cant really pass any error info in here, GL to my future self here
+            if (IS_ERROR(res)) // NOTE: we cant really pass any error info in
+                               // here, GL to my future self here
                 print_error(res);
             val_release(res);
             fflush(stdout);
@@ -2185,9 +2190,9 @@ Value *val_retain(Value *v) {
 void val_kill_incomplete(Value *v);
 
 // release
-void val_release(Value *v) {
+Value* val_release(Value *v) {
     if (!v)
-        return;
+        return NULL;
 #ifdef MILA_DEBUG
     if (v->refcount != ML_WEAK_REF_TRIGGER)
         printf("  -- val_release: %p\n     type: %s\n     refcount --%i -> "
@@ -2204,7 +2209,7 @@ void val_release(Value *v) {
     puts("");
 #endif
     if (v->refcount == ML_WEAK_REF_TRIGGER)
-        return;
+        return NULL;
     v->refcount--;
     if (v->refcount <= 0) {
         if (v->method_table && v->method_table[UMethodFree]) {
@@ -2249,13 +2254,11 @@ void val_release(Value *v) {
                 mila_free(GET_FUNCTION(v)->name);
             env_free(GET_FUNCTION(v)->closure);
             mila_free(GET_FUNCTION(v));
-        }
-        else if (v->type == T_NATIVE) {
+        } else if (v->type == T_NATIVE) {
             if (GET_NATIVE(v)->name)
                 mila_free(GET_NATIVE(v)->name);
             mila_free(GET_NATIVE(v));
-        }
-        else if (v->type == T_OWNED_OPAQUE) {
+        } else if (v->type == T_OWNED_OPAQUE) {
             if (v->v)
                 mila_free(v->v);
         }
@@ -2286,7 +2289,9 @@ void val_release(Value *v) {
             mila_free(v->v);
         }
         mila_free(v);
+        return NULL;
     }
+    return v;
 }
 
 void val_kill(Value *v) {
@@ -2462,17 +2467,17 @@ Env *env_new(Env *parent) {
     return e;
 }
 
-int env_check(Env* stack, Env* to_check) {
+int env_check(Env *stack, Env *to_check) {
     for (Env *cur = stack; cur; cur = cur->parent) {
-        if (cur == to_check) return 1;
+        if (cur == to_check)
+            return 1;
     }
     return 0;
 }
 
-int env_hoist(Env* stack, Env* to_check) {
-    for (Env *cur = stack,
-             *prev = stack->parent,
-             *next = stack->parent->parent; cur; prev = cur, cur = cur->parent, next = cur->parent) {
+int env_hoist(Env *stack, Env *to_check) {
+    for (Env *cur = stack, *prev = stack->parent, *next = stack->parent->parent;
+         cur; prev = cur, cur = cur->parent, next = cur->parent) {
         if (cur == to_check) {
             prev->parent = next;
             break;
@@ -2481,7 +2486,6 @@ int env_hoist(Env* stack, Env* to_check) {
     to_check->parent = stack;
     return 1;
 }
-
 
 void env_copy(Env *dest, Env *src) {
     if (!src || !dest)
@@ -2895,11 +2899,14 @@ int load_library(Env *env, const char *libpath) {
     }
 
     dlerror();
-    void (*init_func)(Env *) = dlsym(lib, "_mila_lib_init");
+    int (*init_func)(Env *) = dlsym(lib, "_mila_lib_init");
     const char *err = dlerror();
     if (!err) {
         fail = 0;
-        init_func(env);
+        if (init_func(env)) {
+            fprintf(stderr, "dlopen('%s') failed: _mila_lib_init returned non-zero", libpath);
+            return -1;
+        }
     }
     void (*deinit_func)(Env *) = dlsym(lib, "_mila_lib_deinit");
     err = dlerror();
@@ -2964,7 +2971,7 @@ int load_library_noisy(Env *env, const char *libpath) {
     }
 
     dlerror();
-    void (*init_func)(Env *) = dlsym(lib, "_mila_lib_init");
+    int (*init_func)(Env *) = dlsym(lib, "_mila_lib_init");
     const char *err = dlerror();
     if (!err) {
         fail = 0;
@@ -2972,7 +2979,10 @@ int load_library_noisy(Env *env, const char *libpath) {
         malloc_sprintf(&name, "%s:_mila_lib_init", libpath);
         printf("Loaded init: %s\n", name);
         mila_free(name);
-        init_func(env);
+        if (init_func(env)) {
+            printf("Init failed for: %s\n", name);
+            return -1;
+        }
     }
     void (*deinit_func)(Env *) = dlsym(lib, "_mila_lib_deinit");
     err = dlerror();
@@ -3125,7 +3135,8 @@ void skip_ws(Src *s) {
             // line comment
             src_get(s);
             src_get(s);
-            while (!src_eof(s) && src_get(s) != '\n') {}
+            while (!src_eof(s) && src_get(s) != '\n') {
+            }
             continue;
         }
         if (c == '/' && s->pos + 1 < s->len && s->src[s->pos + 1] == '*') {
@@ -3248,7 +3259,7 @@ const char *skip_primary(Src *s) {
                 return ERR_BRACKET_UNCLOSED;
             }
             if (src_peek(s) == '[') {
-                const char* err;
+                const char *err;
                 while (src_peek(s) == '[') {
                     src_get(s);
                     err = skip_parse_expr_prec(s, 1);
@@ -3445,7 +3456,11 @@ const char *skip_parse_expr_prec(Src *s, int min_prec) {
             if (!namespaced_function) {
                 return ERR_EXPECTED_COLON;
             }
-            if (src_peek(s) != '(') {
+            if (src_peek(s) == '?') {
+                src_get(s);
+                mila_free(namespaced_function);
+                return ERR_SUCCESS;
+            } else if (src_peek(s) != '(') {
                 mila_free(namespaced_function);
                 return ERR_EXPECTED_PAREN;
             }
@@ -4585,16 +4600,19 @@ char **parse_context_list(Src *s) {
 
 Value *parse_subscript(Src *s, Env *e) {
     if (!match_char(s, '[')) {
-        return vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR, "Subscript was expected!");
+        return vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR,
+                                 "Subscript was expected!");
     }
     Value *res = eval_expr(s, e);
     if (!src_peek(s)) {
         val_release(res);
-        return vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR, "Subscript got unexpected EOF.");
+        return vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR,
+                                 "Subscript got unexpected EOF.");
     }
     if (!match_char(s, ']')) {
         val_release(res);
-        return vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR, "Closing square bracket was expected!");
+        return vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR,
+                                 "Closing square bracket was expected!");
     }
     return res;
 }
@@ -4602,7 +4620,8 @@ Value *parse_subscript(Src *s, Env *e) {
 // parse block: {...}
 Value *eval_block(Src *s, Env *env) {
     if (!match_char(s, '{')) {
-        return vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR, "Expected a block!");
+        return vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR,
+                                 "Expected a block!");
     }
     // new local frame
     Env *frame = env_new(env);
@@ -4634,7 +4653,8 @@ Value *eval_block(Src *s, Env *env) {
 
 Value *eval_block_raw(Src *s, Env *frame) {
     if (!match_char(s, '{')) {
-        return vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR, "Block was expected!");
+        return vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR,
+                                 "Block was expected!");
     }
     // new local frame
     Value *last = vnull(); // last expression value
@@ -4854,7 +4874,8 @@ Value *call_function(Value *fnval, Env *env, int argc, Value **argv) {
     } else if (fnval->type == T_FUNCTION) {
         // create new environment with closure as parent
         Env *frame = NULL;
-        if (GET_FUNCTION(fnval)->closure && !env_check(env, GET_FUNCTION(fnval)->closure)) {
+        if (GET_FUNCTION(fnval)->closure &&
+            !env_check(env, GET_FUNCTION(fnval)->closure)) {
             GET_FUNCTION(fnval)->closure->parent = env;
             frame = env_new(GET_FUNCTION(fnval)->closure);
         } else {
@@ -4917,11 +4938,11 @@ Value *call_function(Value *fnval, Env *env, int argc, Value **argv) {
             Value *a = env_get_contextual(env, name);
             if (!is_optional && a == NULL) {
                 env_free(frame);
-                Value *res =
-                    vtagged_error(E_RUNTIME, "Function %s requires the contextual value `%s`",
-                           GET_FUNCTION(fnval)->name ? GET_FUNCTION(fnval)->name
-                                                     : "[lambda]",
-                           name);
+                Value *res = vtagged_error(
+                    E_RUNTIME, "Function %s requires the contextual value `%s`",
+                    GET_FUNCTION(fnval)->name ? GET_FUNCTION(fnval)->name
+                                              : "[lambda]",
+                    name);
                 mila_free(name);
                 return res;
             } else if (a)
@@ -4940,7 +4961,7 @@ Value *call_function(Value *fnval, Env *env, int argc, Value **argv) {
         if (IS_ERROR_TAGGED(res))
             GET_TAGGED_ERROR(res)->pos.line = pos.line;
         if (GET_TYPE(res) == T_RETURN) {
-            Value* v = (Value*)GET_OPAQUE(res);
+            Value *v = (Value *)GET_OPAQUE(res);
             val_release(res);
             return v;
         }
@@ -4948,7 +4969,8 @@ Value *call_function(Value *fnval, Env *env, int argc, Value **argv) {
     } else {
         // not callable
         char *repr = as_c_string_repr_raw(fnval);
-        Value *res = vtagged_error(E_TYPE_ERROR, "Attempt to call non-callable value (%s)", repr);
+        Value *res = vtagged_error(
+            E_TYPE_ERROR, "Attempt to call non-callable value (%s)", repr);
         mila_free(repr);
         return res;
     }
@@ -4983,7 +5005,7 @@ Value *eval_primary(Src *s, Env *env) {
         src_get(s);
         char is_dict = match_char(s, '@');
         Value **args = NULL;
-        Value* result = NULL;
+        Value *result = NULL;
         int argc = 0, cap = 0;
         skip_ws(s);
         if (src_peek(s) != ']') {
@@ -4997,7 +5019,8 @@ Value *eval_primary(Src *s, Env *env) {
                         unsigned long vl_len = GET_UINTEGER(vl[0]);
                         for (unsigned long i = 1; i < vl_len; i++) {
                             val_release(call_native_with(
-                                env, native_list_append, val_retain(list), vl[i], NULL));
+                                env, native_list_append, val_retain(list),
+                                vl[i], NULL));
                         }
                     } else {
                         Value *a = eval_expr(s, env);
@@ -5006,7 +5029,8 @@ Value *eval_primary(Src *s, Env *env) {
                             return a;
                         }
                         val_release(call_native_with(env, native_list_append,
-                                                      val_retain(list), a, NULL));
+                                                     val_retain(list), a,
+                                                     NULL));
                     }
                     size_t safe_end = s->pos;
                     if (match_char(s, ','))
@@ -5015,7 +5039,11 @@ Value *eval_primary(Src *s, Env *env) {
                         break;
                     val_release(list);
                     if (match_char(s, '=')) {
-                        return vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR, "Did not expect stray '=' in a list, did you mean `[@ ...]` and not `[...]`?\nAt `%.*s`", (int)(s->pos - start), s->src + start);
+                        return vtagged_error_pos(
+                            get_pos(s), E_SYNTAX_ERROR,
+                            "Did not expect stray '=' in a list, did you mean "
+                            "`[@ ...]` and not `[...]`?\nAt `%.*s`",
+                            (int)(s->pos - start), s->src + start);
                     }
                     int k = 1;
                     while (k) {
@@ -5057,7 +5085,7 @@ Value *eval_primary(Src *s, Env *env) {
                         continue;
                     if (match_char(s, ']'))
                         break;
-                    for (int i=0; i<argc; ++i)
+                    for (int i = 0; i < argc; ++i)
                         val_release(args[i]);
                     mila_free(args);
                     int k = 1;
@@ -5075,28 +5103,28 @@ Value *eval_primary(Src *s, Env *env) {
                     size_t end = s->pos;
                     int len = end - start;
                     return vtagged_error_pos(
-                        get_pos(s), E_SYNTAX_ERROR,
-                        "Expected a%s!\nAt `%.*s`",
-                        is_dict && argc % 2 ? "n equal sign" : " comma or a closing bracket", len,
-                        s->src + start);
+                        get_pos(s), E_SYNTAX_ERROR, "Expected a%s!\nAt `%.*s`",
+                        is_dict && argc % 2 ? "n equal sign"
+                                            : " comma or a closing bracket",
+                        len, s->src + start);
                 }
                 Value *dict = native_new_dict(env, argc, args);
-                for (int i=0; i<argc; ++i)
+                for (int i = 0; i < argc; ++i)
                     val_release(args[i]);
                 mila_free(args);
                 result = dict;
             }
         } else {
             src_get(s);
-            result = is_dict ? make_dict(NULL): make_list(NULL);
+            result = is_dict ? make_dict(NULL) : make_list(NULL);
         }
         // indexing right after dict/list literal
         if (src_peek(s) == '[') {
             Value *obj = result;
             if (!obj) {
-                Value *ret =
-                    vtagged_error_pos(get_pos(s), E_RUNTIME,
-                                      "cannot be subscripted as it is not defined");
+                Value *ret = vtagged_error_pos(
+                    get_pos(s), E_RUNTIME,
+                    "cannot be subscripted as it is not defined");
                 return ret;
             }
             // Handle chained subscripts: (expr)[x][y][z]
@@ -5147,19 +5175,28 @@ Value *eval_primary(Src *s, Env *env) {
             src_get(s);
         } else {
             int len = s->pos - start;
-            const char* expr_src = s->src + start;
+            const char *expr_src = s->src + start;
             val_release(expr);
             if (match_char(s, ',')) {
-                return vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR, "Expected a closing parentheses but got comma, did you expect a tuple? MiLa does not support tuples.\nAt `%.*s`", len + 1, expr_src);
+                return vtagged_error_pos(
+                    get_pos(s), E_SYNTAX_ERROR,
+                    "Expected a closing parentheses but got comma, did you "
+                    "expect a tuple? MiLa does not support tuples.\nAt `%.*s`",
+                    len + 1, expr_src);
             } else {
-                return vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR, "Expected a closing parentheses.\nAt `%.*s`", len, expr_src);
+                return vtagged_error_pos(
+                    get_pos(s), E_SYNTAX_ERROR,
+                    "Expected a closing parentheses.\nAt `%.*s`", len,
+                    expr_src);
             }
         }
 
         if (src_peek(s) == '(') {
             if (GET_TYPE(expr) != T_FUNCTION && GET_TYPE(expr) != T_NATIVE) {
                 val_release(expr);
-                return vtagged_error_pos(get_pos(s), E_RUNTIME, "The value in the expression was not callable!");
+                return vtagged_error_pos(
+                    get_pos(s), E_RUNTIME,
+                    "The value in the expression was not callable!");
             }
             // parse args
             src_get(s); // consume '('
@@ -5228,21 +5265,21 @@ Value *eval_primary(Src *s, Env *env) {
                 if (IS_ERROR_TAGGED(res)) {
                     char *text = NULL;
                     if (GET_TYPE(expr) == T_FUNCTION) {
-                        malloc_sprintf(&error,
-                                       "Error calling function '%s' (defined "
-                                       "in line %zu)\nError in function was in "
-                                       "line %zu\n%s",
-                                       GET_FUNCTION(expr)->name,
-                                       GET_FUNCTION(expr)->line,
-                                       GET_TAGGED_ERROR(res)->pos.line,
-                                       text =
-                                           indent(GET_ERROR_MESSAGE(res), 2));
+                        malloc_sprintf(
+                            &error,
+                            "Error calling function '%s' (defined "
+                            "in line %zu)\nError in function was in "
+                            "line %zu\n%s",
+                            GET_FUNCTION(expr)->name, GET_FUNCTION(expr)->line,
+                            GET_TAGGED_ERROR(res)->pos.line,
+                            text = indent(GET_ERROR_MESSAGE(res), 2));
                         mila_free(text);
                         type = GET_TAGGED_ERROR(res)->type;
                     } else {
                         malloc_sprintf(
                             &error,
-                            "Error calling function '%s' (native at %p) at line %zu col %zu\n%s",
+                            "Error calling function '%s' (native at %p) at "
+                            "line %zu col %zu\n%s",
                             GET_NATIVE(expr)->name, GET_NATIVE(expr)->fn,
                             expr_pos.line, expr_pos.column,
                             text = indent(GET_ERROR_MESSAGE(res), 2));
@@ -5252,19 +5289,21 @@ Value *eval_primary(Src *s, Env *env) {
                 } else {
                     char *text = NULL;
                     if (GET_TYPE(expr) == T_FUNCTION)
-                        malloc_sprintf(&error,
-                                   "Error calling function '%s' (defined in "
-                                   "line %zu) in line %zu column %zu\n%s",
-                                   GET_FUNCTION(expr)->name, GET_FUNCTION(expr)->line,
-                                   expr_pos.line, expr_pos.column,
-                                   text = indent(GET_ERROR_MESSAGE(res), 2));
+                        malloc_sprintf(
+                            &error,
+                            "Error calling function '%s' (defined in "
+                            "line %zu) in line %zu column %zu\n%s",
+                            GET_FUNCTION(expr)->name, GET_FUNCTION(expr)->line,
+                            expr_pos.line, expr_pos.column,
+                            text = indent(GET_ERROR_MESSAGE(res), 2));
                     else
-                        malloc_sprintf(&error,
-                                   "Error calling function '%s' (native at "
-                                   " %p) in line %zu column %zu\n%s",
-                                   GET_NATIVE(expr)->name, GET_NATIVE(expr)->fn,
-                                   expr_pos.line, expr_pos.column,
-                                   text = indent(GET_ERROR_MESSAGE(res), 2));
+                        malloc_sprintf(
+                            &error,
+                            "Error calling function '%s' (native at "
+                            " %p) in line %zu column %zu\n%s",
+                            GET_NATIVE(expr)->name, GET_NATIVE(expr)->fn,
+                            expr_pos.line, expr_pos.column,
+                            text = indent(GET_ERROR_MESSAGE(res), 2));
                     mila_free(text);
                 }
                 int return_code = 0;
@@ -5288,9 +5327,9 @@ Value *eval_primary(Src *s, Env *env) {
             Value *obj = expr;
 
             if (!obj) {
-                Value *ret =
-                    vtagged_error_pos(get_pos(s), E_RUNTIME,
-                                      "cannot be subscripted as it is not defined");
+                Value *ret = vtagged_error_pos(
+                    get_pos(s), E_RUNTIME,
+                    "cannot be subscripted as it is not defined");
                 return ret;
             }
 
@@ -5314,7 +5353,9 @@ Value *eval_primary(Src *s, Env *env) {
                     val_release(index);
                     Value *res = vtagged_error_pos(
                         get_pos(s), E_TYPE_ERROR,
-                        "Type %s does not support BMethodGetItem! You subscripted an expression, were you expecting a tuple? MiLa does not have tuples.",
+                        "Type %s does not support BMethodGetItem! You "
+                        "subscripted an expression, were you expecting a "
+                        "tuple? MiLa does not have tuples.",
                         GET_TYPENAME(obj));
                     val_release(obj);
                     return res;
@@ -5394,11 +5435,13 @@ Value *eval_primary(Src *s, Env *env) {
                     src_get(s);
                 }
                 int len = s->pos - start;
-                const char* error = s->src + start;
+                const char *error = s->src + start;
 
                 return vtagged_error_pos(
                     get_pos(s), E_SYNTAX_ERROR,
-                    "Expected a string literal for the return type. Got `%.*s`, maybe you meant `\"%.*s\"`", len, error, len, error);
+                    "Expected a string literal for the return type. Got "
+                    "`%.*s`, maybe you meant `\"%.*s\"`",
+                    len, error, len, error);
             }
         }
         skip_ws(s);
@@ -5431,7 +5474,7 @@ Value *eval_primary(Src *s, Env *env) {
             }
         } else {
             start--;
-            const char* err = skip_parse_statement(s);
+            const char *err = skip_parse_statement(s);
             if (err) {
                 env_free(closure);
                 for (int i = 0; params->params[i]; ++i) {
@@ -5443,7 +5486,9 @@ Value *eval_primary(Src *s, Env *env) {
                 mila_free(params->defaults);
                 mila_free(params->types);
                 mila_free(params);
-                return vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR, "Error when parsing lambda body: %s", err);
+                return vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR,
+                                         "Error when parsing lambda body: %s",
+                                         err);
             }
             i = s->pos;
         }
@@ -5452,7 +5497,7 @@ Value *eval_primary(Src *s, Env *env) {
         int blen = i - start;
         char *body = mila_malloc(blen);
         memcpy(body, s->src + start, blen - 1);
-        body[blen-1] = 0;
+        body[blen - 1] = 0;
         s->pos = i;
         // create function value with closure get_line_pos(s) current env
         Value *fn = vfunction(params, ret, contextuals, closure, body);
@@ -5488,7 +5533,8 @@ Value *eval_primary(Src *s, Env *env) {
             mila_free(id);
             return venv(env);
         }
-        // look ahead: functior call? subscript?
+        // look ahead: function call? subscript?
+        // FIXME: MEMORY LEAK WHEN FUNCTION CALL HAS A SYNTAX ERROR
         skip_ws(s);
         if (src_peek(s) == '(') {
             // parse args
@@ -5511,9 +5557,9 @@ Value *eval_primary(Src *s, Env *env) {
                     }
                     args = mila_realloc(args, sizeof(Value *) * (argc + 1));
                     args[argc++] = a;
+                    size_t safe_end = s->pos;
                     if (match_char(s, ','))
                         continue;
-                    size_t safe_end = s->pos;
                     if (match_char(s, ')'))
                         break;
                     mila_free(id);
@@ -5558,8 +5604,10 @@ Value *eval_primary(Src *s, Env *env) {
             }
             // callp
 #ifdef MILA_DEBUG
-            if (GET_TYPE(callee) == T_FUNCTION) printf("  ?? Call to %s\n", GET_FUNCTION(callee)->name);
-            else printf("  ?? Call to %s\n", GET_NATIVE(callee)->name);
+            if (GET_TYPE(callee) == T_FUNCTION)
+                printf("  ?? Call to %s\n", GET_FUNCTION(callee)->name);
+            else
+                printf("  ?? Call to %s\n", GET_NATIVE(callee)->name);
 #endif
             Value *res = call_function(callee, env, argc, args);
             for (int i = 0; i < argc; i++)
@@ -5575,8 +5623,7 @@ Value *eval_primary(Src *s, Env *env) {
                                        "Error calling function '%s' (defined "
                                        "in line %zu)\nError in function was in "
                                        "line %zu column %zu\n%s",
-                                       id,
-                                       GET_FUNCTION(callee)->line,
+                                       id, GET_FUNCTION(callee)->line,
                                        GET_TAGGED_ERROR(res)->pos.line,
                                        GET_TAGGED_ERROR(res)->pos.column,
                                        text =
@@ -5584,31 +5631,34 @@ Value *eval_primary(Src *s, Env *env) {
                         mila_free(text);
                         type = GET_TAGGED_ERROR(res)->type;
                     } else {
-                        malloc_sprintf(
-                            &error,
-                            "Error calling function '%s' (native at %p) at line %zu col %zu\n%s",
-                            id, GET_NATIVE(callee)->fn,
-                            expr_pos.line, expr_pos.column,
-                            text = indent(GET_ERROR_MESSAGE(res), 2));
+                        malloc_sprintf(&error,
+                                       "Error calling function '%s' (native at "
+                                       "%p) at line %zu col %zu\n%s",
+                                       id, GET_NATIVE(callee)->fn,
+                                       expr_pos.line, expr_pos.column,
+                                       text =
+                                           indent(GET_ERROR_MESSAGE(res), 2));
                         mila_free(text);
                         type = GET_TAGGED_ERROR(res)->type;
                     }
                 } else {
                     char *text = NULL;
                     if (GET_TYPE(callee) == T_FUNCTION)
-                        malloc_sprintf(&error,
-                                   "Error calling function '%s' (defined in "
-                                   "line %zu) in line %zu column %zu\n%s",
-                                   id, GET_FUNCTION(callee)->line,
-                                   expr_pos.line, expr_pos.column,
-                                   text = indent(GET_ERROR_MESSAGE(res), 2));
+                        malloc_sprintf(
+                            &error,
+                            "Error calling function '%s' (defined in "
+                            "line %zu) in line %zu column %zu\n%s",
+                            id, GET_FUNCTION(callee)->line, expr_pos.line,
+                            expr_pos.column,
+                            text = indent(GET_ERROR_MESSAGE(res), 2));
                     else
                         malloc_sprintf(&error,
-                                   "Error calling function '%s' (native at "
-                                   " %p) in line %zu column %zu\n%s",
-                                   id, GET_NATIVE(callee)->fn,
-                                   expr_pos.line, expr_pos.column,
-                                   text = indent(GET_ERROR_MESSAGE(res), 2));
+                                       "Error calling function '%s' (native at "
+                                       " %p) in line %zu column %zu\n%s",
+                                       id, GET_NATIVE(callee)->fn,
+                                       expr_pos.line, expr_pos.column,
+                                       text =
+                                           indent(GET_ERROR_MESSAGE(res), 2));
                     mila_free(text);
                 }
                 int return_code = 0;
@@ -5631,8 +5681,9 @@ Value *eval_primary(Src *s, Env *env) {
         } else if (src_peek(s) == '[') {
             Value *obj = env_get(env, id);
             if (!obj) {
-                Value *ret =
-                    vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR, "%s cannot be subscripted as it is not defined", id);
+                Value *ret = vtagged_error_pos(
+                    get_pos(s), E_SYNTAX_ERROR,
+                    "%s cannot be subscripted as it is not defined", id);
                 mila_free(id);
                 return ret;
             }
@@ -5644,7 +5695,9 @@ Value *eval_primary(Src *s, Env *env) {
 
                 if (!obj) {
                     val_release(index);
-                    Value *ret = vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR, "cannot be subscripted as it is not defined");
+                    Value *ret = vtagged_error_pos(
+                        get_pos(s), E_SYNTAX_ERROR,
+                        "cannot be subscripted as it is not defined");
                     return ret;
                 }
 
@@ -5662,8 +5715,10 @@ Value *eval_primary(Src *s, Env *env) {
                     obj = tmp;
                 } else {
                     val_release(index);
-                    Value* res = vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR, "Type %s does not support BMethodGetItem!",
-                                  GET_TYPENAME(obj));
+                    Value *res = vtagged_error_pos(
+                        get_pos(s), E_SYNTAX_ERROR,
+                        "Type %s does not support BMethodGetItem!",
+                        GET_TYPENAME(obj));
                     return res;
                 }
             }
@@ -5674,7 +5729,13 @@ Value *eval_primary(Src *s, Env *env) {
             size_t pos = s->pos;
             src_get(s);
             if (isspace(src_peek(s))) {
-                Value* res = vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR, "You tried setting a variable `%s` but we dont support the syntax `%s = ...`.\nYou may have tried to do a comparison in which the correct syntax is `%s == ...`,\nbut if you were indeed setting `%s` then do so by `{set %s = ...}`", id, id, id, id, id);
+                Value *res = vtagged_error_pos(
+                    get_pos(s), E_SYNTAX_ERROR,
+                    "You tried setting a variable `%s` but we dont support the "
+                    "syntax `%s = ...`.\nYou may have tried to do a comparison "
+                    "in which the correct syntax is `%s == ...`,\nbut if you "
+                    "were indeed setting `%s` then do so by `{set %s = ...}`",
+                    id, id, id, id, id);
                 mila_free(id);
                 return res;
             }
@@ -5955,10 +6016,11 @@ Value *binary_op(Value *a, MethodType op, Value *b) {
                     char *item_repr = as_c_string_repr(
                         !is_numeric(list_a[index]) ? list_a[index]
                                                    : list_b[index]);
-                    Value *msg =
-                        vtagged_error(E_TYPE_ERROR, "Item %s is not numeric but was used in list "
-                               "numerical comparison!",
-                               item_repr);
+                    Value *msg = vtagged_error(
+                        E_TYPE_ERROR,
+                        "Item %s is not numeric but was used in list "
+                        "numerical comparison!",
+                        item_repr);
                     mila_free(item_repr);
                     // Clean up
                     for (size_t i_a = 0; list_a[i_a]; ++i_a)
@@ -6013,23 +6075,24 @@ Value *binary_op(Value *a, MethodType op, Value *b) {
             return vbool(0);
         if (a->type == T_STRING && b->type == T_STRING)
             return vbool(strcmp(GET_STRING(a), GET_STRING(b)) == 0);
-        else if (a->type == T_NONE || a->type == T_NULL || b->type == T_NONE || b->type == T_NULL)
+        else if (a->type == T_NONE || a->type == T_NULL || b->type == T_NONE ||
+                 b->type == T_NULL)
             return vbool(a->type == b->type);
         else if (a->type == T_OPAQUE && b->type == T_OPAQUE)
             return vbool(GET_OPAQUE(a) == GET_OPAQUE(b));
         else if (a->type == T_OPAQUE && b->type == T_INT)
-            return vbool(GET_OPAQUE(a) == (void*)GET_INTEGER(b));
+            return vbool(GET_OPAQUE(a) == (void *)GET_INTEGER(b));
         else if (a->type == T_OPAQUE && b->type == T_UINT)
-            return vbool(GET_OPAQUE(a) == (void*)GET_UINTEGER(b));
+            return vbool(GET_OPAQUE(a) == (void *)GET_UINTEGER(b));
         else if (b->type == T_OPAQUE && a->type == T_INT)
-            return vbool(GET_OPAQUE(a) == (void*)GET_INTEGER(a));
+            return vbool(GET_OPAQUE(a) == (void *)GET_INTEGER(a));
         else if (b->type == T_OPAQUE && a->type == T_UINT)
-            return vbool(GET_OPAQUE(b) == (void*)GET_UINTEGER(a));
+            return vbool(GET_OPAQUE(b) == (void *)GET_UINTEGER(a));
         // fallback pointer equality (document this!!!)
         return vbool(a == b);
     } else if (BMethodNe == op) {
         Value *eq = binary_op(a, BMethodEq, b);
-        eq->v = (void*)(eq->v ? 0L : 1L);
+        eq->v = (void *)(eq->v ? 0L : 1L);
         return eq;
     }
     // string concatenation for '+'
@@ -6046,7 +6109,10 @@ Value *binary_op(Value *a, MethodType op, Value *b) {
         if (stringyfied) {
             char *buf = mila_malloc(la + strlen(stringyfied) + 1);
             if (!buf)
-                return vtagged_error(E_RUNTIME, "Failed to allocate for string concat! Size of %zu (\\0 included)", la + strlen(stringyfied) + 1);
+                return vtagged_error(E_RUNTIME,
+                                     "Failed to allocate for string concat! "
+                                     "Size of %zu (\\0 included)",
+                                     la + strlen(stringyfied) + 1);
             strcpy(buf, GET_STRING(a));
             strcat(buf, stringyfied);
             mila_free(stringyfied);
@@ -6059,7 +6125,10 @@ Value *binary_op(Value *a, MethodType op, Value *b) {
         if (stringyfied) {
             char *buf = mila_malloc(la + strlen(stringyfied) + 1);
             if (!buf)
-                return vtagged_error(E_RUNTIME, "Failed to allocate for string concat! Size of %zu (\\0 included)", la + strlen(stringyfied) + 1);
+                return vtagged_error(E_RUNTIME,
+                                     "Failed to allocate for string concat! "
+                                     "Size of %zu (\\0 included)",
+                                     la + strlen(stringyfied) + 1);
             strcpy(buf, stringyfied);
             strcat(buf, GET_STRING(b));
             mila_free(stringyfied);
@@ -6075,7 +6144,8 @@ Value *binary_op(Value *a, MethodType op, Value *b) {
             return vbool(1);
         else
             return vbool(0);
-    } if (a->type_name && strcmp(a->type_name, "dict") == 0) {
+    }
+    if (a->type_name && strcmp(a->type_name, "dict") == 0) {
         return binary_op_objects(NULL, 1, a, op, b);
     }
     if (b->type_name && strcmp(b->type_name, "dict") == 0) {
@@ -6088,9 +6158,10 @@ Value *binary_op_objects(Env *env, char right, Value *a, MethodType op,
                          Value *b) {
     if (a->type_name && strcmp(a->type_name, "dict") != 0) {
         char *repr = as_c_string_repr(a);
-        Value *err =
-            vtagged_error(E_TYPE_ERROR, "%s\n of type %s does not support runtime overloading!",
-                   repr, GET_TYPENAME(a));
+        Value *err = vtagged_error(
+            E_TYPE_ERROR,
+            "%s\n of type %s does not support runtime overloading!", repr,
+            GET_TYPENAME(a));
         mila_free(repr);
         return err;
     }
@@ -6215,6 +6286,10 @@ MethodType parse_op(Src *s) {
         s->pos += 2;
         return BMethodGlob;
     }
+    if (a == ':' && b == '?') {
+        s->pos += 2;
+        return BReadAttribute;
+    }
     if (a == ':' && b == ':') {
         s->pos += 2;
         return BMethodCallNamespaceFunction;
@@ -6243,7 +6318,7 @@ MethodType parse_op(Src *s) {
     return MethodNone;
 }
 
-Value* handle_method_call(Src* s, Env* env, Value* obj) {
+Value *handle_method_call(Src *s, Env *env, Value *obj) {
     Pos expr_pos = get_pos(s);
     size_t start = s->pos;
     char *method = parse_ident(s);
@@ -6254,11 +6329,10 @@ Value* handle_method_call(Src* s, Env* env, Value* obj) {
     }
     if (strcmp(GET_TYPENAME(obj), "dict") != 0) {
         char *str = as_c_string_repr(obj);
-        Value *res =
-            vtagged_error_pos(get_pos(s), E_TYPE_ERROR,
-                              "Object from a method call (for %s) was "
-                              "not a dictionary but was %s (%s)",
-                              method, GET_TYPENAME(obj), str);
+        Value *res = vtagged_error_pos(get_pos(s), E_TYPE_ERROR,
+                                       "Object from a method call (for %s) was "
+                                       "not a dictionary but was %s (%s)",
+                                       method, GET_TYPENAME(obj), str);
         mila_free(method);
         val_release(obj);
         mila_free(str);
@@ -6266,25 +6340,37 @@ Value* handle_method_call(Src* s, Env* env, Value* obj) {
     }
     if (src_peek(s) != '(') {
         val_release(obj);
-        Value *res = vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR,
-                                 "Malformed method call! If you meant to access `%s` as an attribute, use indexing syntax: `[\"%s\"]`.", method, method);
+        Value *res = vtagged_error_pos(
+            get_pos(s), E_SYNTAX_ERROR,
+            "Malformed method call! If you meant to access `%s` as an "
+            "attribute, use indexing syntax: `[\"%s\"]`.",
+            method, method);
         mila_free(method);
         return res;
     }
     Value *function = dict_get_str((Dict *)GET_OPAQUE(obj), method);
     if (!function) {
         val_release(obj);
-        Value *res = vtagged_error_pos(
-            get_pos(s), E_RUNTIME, "Method %s does not exist in object",
-            method);
+        Value *res =
+            vtagged_error_pos(get_pos(s), E_RUNTIME,
+                              "Method %s does not exist in object", method);
+        mila_free(method);
+        return res;
+    }
+    if (GET_TYPE(function) != T_FUNCTION && GET_TYPE(function) != T_NATIVE) {
+        val_release(obj);
+        Value *res =
+            vtagged_error_pos(get_pos(s), E_RUNTIME,
+                              "Method function %s is not a callable!",
+                              method);
         mila_free(method);
         return res;
     }
     // parse args
     src_get(s); // consume '('
     // parse comma separated expressions
-    Value **args = mila_malloc(sizeof(Value *) *
-                               (GET_FUNCTION(function)->argc + 1));
+    Value **args =
+        mila_malloc(sizeof(Value *) * (GET_FUNCTION(function)->argc + 1));
     int cap = GET_FUNCTION(function)->argc + 1;
     args[0] = val_retain(obj);
     int argc = 1;
@@ -6346,21 +6432,19 @@ Value* handle_method_call(Src* s, Env* env, Value* obj) {
                                "Error calling method '%s' (defined "
                                "in line %zu)\nError in method was in "
                                "line %zu column %zu\n%s",
-                               method,
-                               GET_FUNCTION(function)->line,
+                               method, GET_FUNCTION(function)->line,
                                GET_TAGGED_ERROR(res)->pos.line,
                                GET_TAGGED_ERROR(res)->pos.column,
-                               text =
-                                   indent(GET_ERROR_MESSAGE(res), 2));
+                               text = indent(GET_ERROR_MESSAGE(res), 2));
                 mila_free(text);
                 type = GET_TAGGED_ERROR(res)->type;
             } else {
-                malloc_sprintf(
-                    &error,
-                    "Error calling method '%s' (native at %p) at line %zu col %zu\n%s",
-                    method, GET_NATIVE(function)->fn,
-                    expr_pos.line, expr_pos.column,
-                    text = indent(GET_ERROR_MESSAGE(res), 2));
+                malloc_sprintf(&error,
+                               "Error calling method '%s' (native at %p) at "
+                               "line %zu col %zu\n%s",
+                               method, GET_NATIVE(function)->fn, expr_pos.line,
+                               expr_pos.column,
+                               text = indent(GET_ERROR_MESSAGE(res), 2));
                 mila_free(text);
                 type = GET_TAGGED_ERROR(res)->type;
             }
@@ -6368,18 +6452,18 @@ Value* handle_method_call(Src* s, Env* env, Value* obj) {
             char *text = NULL;
             if (GET_TYPE(function) == T_FUNCTION)
                 malloc_sprintf(&error,
-                           "Error calling method '%s' (defined in "
-                           "line %zu) in line %zu column %zu\n%s",
-                           method, GET_FUNCTION(function)->line,
-                           expr_pos.line, expr_pos.column,
-                           text = indent(GET_ERROR_MESSAGE(res), 2));
+                               "Error calling method '%s' (defined in "
+                               "line %zu) in line %zu column %zu\n%s",
+                               method, GET_FUNCTION(function)->line,
+                               expr_pos.line, expr_pos.column,
+                               text = indent(GET_ERROR_MESSAGE(res), 2));
             else
                 malloc_sprintf(&error,
-                           "Error calling method '%s' (native at "
-                           " %zu) in line %zu column %zu\n%s",
-                           method, GET_NATIVE(function)->fn,
-                           expr_pos.line, expr_pos.column,
-                           text = indent(GET_ERROR_MESSAGE(res), 2));
+                               "Error calling method '%s' (native at "
+                               " %zu) in line %zu column %zu\n%s",
+                               method, GET_NATIVE(function)->fn, expr_pos.line,
+                               expr_pos.column,
+                               text = indent(GET_ERROR_MESSAGE(res), 2));
             mila_free(text);
         }
         int return_code = 0;
@@ -6398,19 +6482,25 @@ Value* handle_method_call(Src* s, Env* env, Value* obj) {
     }
 
     mila_free(method);
+
     if (src_peek(s) == ':') {
-        obj = res;
         src_get(s);
-        if (src_peek(s) == ':') {
+        if (src_peek(s) == '?') {
             src_get(s);
+            obj = res;
+            return handle_attribute_read(s, env, obj);
+        } else if (src_peek(s) == ':') {
+            src_get(s);
+            obj = res;
             return handle_namespaced_call(s, env, obj);
         }
-        else return handle_method_call(s, env, obj);
+        obj = res;
+        return handle_method_call(s, env, obj);
     }
     return res;
 }
 
-Value* handle_namespaced_call(Src *s, Env *env, Value* obj) {
+Value *handle_namespaced_call(Src *s, Env *env, Value *obj) {
     Pos expr_pos = get_pos(s);
     size_t start = s->pos;
     char *namespaced_function = parse_ident(s);
@@ -6435,17 +6525,29 @@ Value* handle_namespaced_call(Src *s, Env *env, Value* obj) {
         dict_get_str((Dict *)GET_OPAQUE(obj), namespaced_function);
     if (src_peek(s) != '(') {
         val_release(obj);
-        Value* res = vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR,
-                                 "Malformed namespaced function call! If you meant to access `%s` as an attribute, use the indexing syntax: `[\"%s\"]`", namespaced_function, namespaced_function);
+        Value *res = vtagged_error_pos(
+            get_pos(s), E_SYNTAX_ERROR,
+            "Malformed namespaced function call! If you meant to access `%s` "
+            "as an attribute, use the indexing syntax: `[\"%s\"]`",
+            namespaced_function, namespaced_function);
         mila_free(namespaced_function);
         return res;
     }
     if (!function) {
         val_release(obj);
-        Value *res = vtagged_error_pos(
-            get_pos(s), E_RUNTIME,
-            "Namespaced function %s does not exist in object",
-            namespaced_function);
+        Value *res =
+            vtagged_error_pos(get_pos(s), E_RUNTIME,
+                              "Namespaced function %s does not exist in object",
+                              namespaced_function);
+        mila_free(namespaced_function);
+        return res;
+    }
+    if (GET_TYPE(function) != T_FUNCTION && GET_TYPE(function) != T_NATIVE) {
+        val_release(obj);
+        Value *res =
+            vtagged_error_pos(get_pos(s), E_RUNTIME,
+                              "Namespaced function %s is not a callable!",
+                              namespaced_function);
         mila_free(namespaced_function);
         return res;
     }
@@ -6511,44 +6613,45 @@ Value* handle_namespaced_call(Src *s, Env *env, Value* obj) {
         if (IS_ERROR_TAGGED(res)) {
             char *text = NULL;
             if (GET_TYPE(function) == T_FUNCTION) {
-                malloc_sprintf(&error,
-                               "Error calling namespaced function '%s' (defined "
-                               "in line %zu)\nError in namespaced function was in "
-                               "line %zu column %zu\n%s",
-                               namespaced_function,
-                               GET_FUNCTION(function)->line,
-                               GET_TAGGED_ERROR(res)->pos.line,
-                               GET_TAGGED_ERROR(res)->pos.column,
-                               text =
-                                   indent(GET_ERROR_MESSAGE(res), 2));
+                malloc_sprintf(
+                    &error,
+                    "Error calling namespaced function '%s' (defined "
+                    "in line %zu)\nError in namespaced function was in "
+                    "line %zu column %zu\n%s",
+                    namespaced_function, GET_FUNCTION(function)->line,
+                    GET_TAGGED_ERROR(res)->pos.line,
+                    GET_TAGGED_ERROR(res)->pos.column,
+                    text = indent(GET_ERROR_MESSAGE(res), 2));
                 mila_free(text);
                 type = GET_TAGGED_ERROR(res)->type;
             } else {
-                malloc_sprintf(
-                    &error,
-                    "Error calling namespaced function '%s' (native at %p) at line %zu col %zu\n%s",
-                    namespaced_function, GET_NATIVE(function)->fn,
-                    expr_pos.line, expr_pos.column,
-                    text = indent(GET_ERROR_MESSAGE(res), 2));
+                malloc_sprintf(&error,
+                               "Error calling namespaced function '%s' (native "
+                               "at %p) at line %zu col %zu\n%s",
+                               namespaced_function, GET_NATIVE(function)->fn,
+                               expr_pos.line, expr_pos.column,
+                               text = indent(GET_ERROR_MESSAGE(res), 2));
                 mila_free(text);
                 type = GET_TAGGED_ERROR(res)->type;
             }
         } else {
             char *text = NULL;
             if (GET_TYPE(function) == T_FUNCTION)
-                malloc_sprintf(&error,
-                           "Error calling namespaced function '%s' (defined in "
-                           "line %zu) in line %zu column %zu\n%s",
-                           namespaced_function, GET_FUNCTION(function)->line,
-                           expr_pos.line, expr_pos.column,
-                           text = indent(GET_ERROR_MESSAGE(res), 2));
+                malloc_sprintf(
+                    &error,
+                    "Error calling namespaced function '%s' (defined in "
+                    "line %zu) in line %zu column %zu\n%s",
+                    namespaced_function, GET_FUNCTION(function)->line,
+                    expr_pos.line, expr_pos.column,
+                    text = indent(GET_ERROR_MESSAGE(res), 2));
             else
-                malloc_sprintf(&error,
-                           "Error calling namespaced function '%s' (native at "
-                           " %zu) in line %zu column %zu\n%s",
-                           namespaced_function, GET_NATIVE(function)->fn,
-                           expr_pos.line, expr_pos.column,
-                           text = indent(GET_ERROR_MESSAGE(res), 2));
+                malloc_sprintf(
+                    &error,
+                    "Error calling namespaced function '%s' (native at "
+                    " %zu) in line %zu column %zu\n%s",
+                    namespaced_function, GET_NATIVE(function)->fn,
+                    expr_pos.line, expr_pos.column,
+                    text = indent(GET_ERROR_MESSAGE(res), 2));
             mila_free(text);
         }
         int return_code = 0;
@@ -6568,15 +6671,70 @@ Value* handle_namespaced_call(Src *s, Env *env, Value* obj) {
 
     mila_free(namespaced_function);
     if (src_peek(s) == ':') {
-        obj = res;
         src_get(s);
-        if (src_peek(s) == ':') {
+        if (src_peek(s) == '?') {
             src_get(s);
+            obj = res;
+            return handle_attribute_read(s, env, obj);
+        } else if (src_peek(s) == ':') {
+            src_get(s);
+            obj = res;
             return handle_namespaced_call(s, env, obj);
         }
-        else return handle_method_call(s, env, obj);
+        obj = res;
+        return handle_method_call(s, env, obj);
     }
     return res;
+}
+
+Value *handle_attribute_read(Src *s, Env *env, Value *obj) {
+    char *attribute = parse_ident(s);
+    if (!attribute) {
+        val_release(obj);
+        return vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR,
+                                 "Expected identifier after '?'");
+    }
+    if (strcmp(GET_TYPENAME(obj), "dict") != 0) {
+        char *str = as_c_string_repr(obj);
+        Value *res = vtagged_error_pos(
+            get_pos(s), E_TYPE_ERROR,
+            "Object from an attribute read (for %s) was not a "
+            "dictionary but was %s (%s)",
+            attribute, GET_TYPENAME(obj), str);
+        mila_free(attribute);
+        val_release(obj);
+        mila_free(str);
+        return res;
+    }
+    Value *attribute_value =
+        dict_get_str((Dict *)GET_OPAQUE(obj), attribute);
+    if (!attribute_value) {
+        val_release(obj);
+        Value *res =
+            vtagged_error_pos(get_pos(s), E_RUNTIME,
+                              "Attribute %s does not exist in object",
+                              attribute);
+        mila_free(attribute);
+        return res;
+    }
+    val_retain(attribute_value);
+    val_release(obj);
+    mila_free(attribute);
+    if (src_peek(s) == ':') {
+        src_get(s);
+        if (src_peek(s) == '?') {
+            src_get(s);
+            obj = attribute_value;
+            return handle_attribute_read(s, env, obj);
+        } else if (src_peek(s) == ':') {
+            src_get(s);
+            obj = attribute_value;
+            return handle_namespaced_call(s, env, obj);
+        }
+        obj = attribute_value;
+        return handle_method_call(s, env, obj);
+    }
+    return attribute_value;
 }
 
 Value *eval_expr_prec(Src *s, Env *env, int min_prec) {
@@ -6596,6 +6754,8 @@ Value *eval_expr_prec(Src *s, Env *env, int min_prec) {
             return handle_method_call(s, env, lhs);
         } else if (op == BMethodCallNamespaceFunction) {
             return handle_namespaced_call(s, env, lhs);
+        } else if (op == BReadAttribute) {
+            return handle_attribute_read(s, env, lhs);
         }
         int prec = precedence_of(op);
         if (prec < min_prec) {
@@ -6619,23 +6779,26 @@ Value *eval_expr_prec(Src *s, Env *env, int min_prec) {
 
 Value *eval_expr(Src *s, Env *env) { return eval_expr_prec(s, env, 1); }
 
-const char* clean_elif_chain(Src *s) {
+const char *clean_elif_chain(Src *s) {
     const char *tmp = ERR_SUCCESS;
     while (is_keyword_at(s, "elif")) {
         s->pos += strlen("elif");
         if (match_char(s, '('))
-            if ((tmp=skip_parse_expr(s))) return tmp;
+            if ((tmp = skip_parse_expr(s)))
+                return tmp;
         match_char(s, ')');
         if (match_char(s, '{')) {
             s->pos--;
-            if ((tmp=skip_parse_block(s))) return tmp;
+            if ((tmp = skip_parse_block(s)))
+                return tmp;
         }
     }
     if (is_keyword_at(s, "else")) {
         s->pos += strlen("else");
         if (match_char(s, '{')) {
             s->pos--;
-            if ((tmp=skip_parse_block(s))) return tmp;
+            if ((tmp = skip_parse_block(s)))
+                return tmp;
         }
     }
     return tmp;
@@ -6646,8 +6809,12 @@ Value *eval_statement(Src *s, Env *env) {
         s->pos += strlen("set");
         char *id = parse_ident(s);
         if (!id)
-            return vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR,
-                                     "Invalid set statement. Expected a name.\nIf you have set a variable with the name `set`,\nusing it in contexts where we expect `set` to be the set statement can cause problems,\nuse `(set)` to make it clear");
+            return vtagged_error_pos(
+                get_pos(s), E_SYNTAX_ERROR,
+                "Invalid set statement. Expected a name.\nIf you have set a "
+                "variable with the name `set`,\nusing it in contexts where we "
+                "expect `set` to be the set statement can cause problems,\nuse "
+                "`(set)` to make it clear");
         Value *v = NULL;
         MethodType mt = MethodNone;
         skip_ws(s);
@@ -6925,13 +7092,17 @@ Value *eval_statement(Src *s, Env *env) {
                 }
                 if (env_set(env, id, res = binary_op(inplace, mt, v))) {
                     val_release(v);
-                    return vtagged_error_pos(get_pos(s), E_CONST_ERROR, "Tried to set a constant value: '%s'", id);
+                    return vtagged_error_pos(
+                        get_pos(s), E_CONST_ERROR,
+                        "Tried to set a constant value: '%s'", id);
                 }
                 val_release(v);
             } else {
                 if (env_set(env, id, v)) {
                     val_release(v);
-                    return vtagged_error_pos(get_pos(s), E_CONST_ERROR, "Tried to set a constant value: '%s'", id);
+                    return vtagged_error_pos(
+                        get_pos(s), E_CONST_ERROR,
+                        "Tried to set a constant value: '%s'", id);
                 }
             }
             if (!env_get_type(env, id))
@@ -6940,8 +7111,11 @@ Value *eval_statement(Src *s, Env *env) {
             match_char(s, ';');
             return res;
         } else {
-            Value* res = vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR,
-                                     "Expected a proper set statement! For `%s`, its missing the assignment part.", id);
+            Value *res =
+                vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR,
+                                  "Expected a proper set statement! For `%s`, "
+                                  "its missing the assignment part.",
+                                  id);
             mila_free(id);
             return res;
         }
@@ -6959,8 +7133,12 @@ Value *eval_statement(Src *s, Env *env) {
             val_release(type);
         }
         if (!id)
-            return vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR,
-                                     "Invalid var statement. Expected a name.\nIf you have set a variable with the name `var`,\nusing it in contexts where we expect `var` to be the var statement can cause problems,\nuse `(var)` to make it clear");
+            return vtagged_error_pos(
+                get_pos(s), E_SYNTAX_ERROR,
+                "Invalid var statement. Expected a name.\nIf you have set a "
+                "variable with the name `var`,\nusing it in contexts where we "
+                "expect `var` to be the var statement can cause problems,\nuse "
+                "`(var)` to make it clear");
 #ifdef MILA_DEBUG
         printf("  ?? Assigning %s\n", id);
 #endif
@@ -6983,9 +7161,11 @@ Value *eval_statement(Src *s, Env *env) {
             v = eval_expr(s, env);
             match_char(s, ';');
         } else {
-            Value* res;
+            Value *res;
             res = vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR,
-                                 "Expected a proper var statement! For `%s`, its missing the assignment part.", id);
+                                    "Expected a proper var statement! For "
+                                    "`%s`, its missing the assignment part.",
+                                    id);
             mila_free(type_string);
             mila_free(id);
             return res;
@@ -7073,7 +7253,8 @@ Value *eval_statement(Src *s, Env *env) {
         s->pos += strlen("contextual");
         char *id = parse_ident(s);
         if (!id)
-            return vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR, "Invalid contextual statement.");
+            return vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR,
+                                     "Invalid contextual statement.");
         Value *a = env_get(env, id);
         if (!a) {
             Value *res = vtagged_error_pos(
@@ -7186,7 +7367,8 @@ Value *eval_statement(Src *s, Env *env) {
         s->pos += strlen("if");
         if (match_char(s, '(')) {
             Value *cond = eval_expr(s, env);
-            if (IS_ERROR(cond)) return cond;
+            if (IS_ERROR(cond))
+                return cond;
             match_char(s, ')');
             int truth = is_truthy(cond);
             val_release(cond);
@@ -7196,19 +7378,21 @@ Value *eval_statement(Src *s, Env *env) {
                     s->pos--;
                     res = eval_block_raw(s, env);
                 }
-                const char* syn_err = ERR_SUCCESS;
-                if ((syn_err=clean_elif_chain(s))) {
+                const char *syn_err = ERR_SUCCESS;
+                if ((syn_err = clean_elif_chain(s))) {
                     val_release(res);
-                    return vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR, "%s", syn_err);
+                    return vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR, "%s",
+                                             syn_err);
                 }
                 return res;
             } else {
                 // skip then clause
                 if (match_char(s, '{')) {
                     s->pos--;
-                    const char* syn_err = skip_parse_block(s);
+                    const char *syn_err = skip_parse_block(s);
                     if (syn_err) {
-                        return vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR, "%s", syn_err);
+                        return vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR,
+                                                 "%s", syn_err);
                     }
                 }
                 // check elifs
@@ -7216,7 +7400,8 @@ Value *eval_statement(Src *s, Env *env) {
                     s->pos += strlen("elif");
                     if (match_char(s, '(')) {
                         Value *cond = eval_expr(s, env);
-                        if (IS_ERROR(cond)) return cond;
+                        if (IS_ERROR(cond))
+                            return cond;
                         match_char(s, ')');
                         if (is_truthy(cond)) {
                             val_release(cond);
@@ -7315,7 +7500,7 @@ Value *eval_statement(Src *s, Env *env) {
                 } break;
                 case T_TAGGED_ERROR:
                     GET_TAGGED_ERROR(bod)->pos.line--;
-                [[fallthrough]];
+                    [[fallthrough]];
                 case T_ERROR: {
                     s->pos = body_end_pos;
                     return bod;
@@ -7466,7 +7651,7 @@ Value *eval_statement(Src *s, Env *env) {
                 }
                 case T_TAGGED_ERROR:
                     GET_TAGGED_ERROR(bod)->pos.line--;
-                [[fallthrough]];
+                    [[fallthrough]];
                 case T_ERROR: {
                     s->pos = body_end_pos;
                     mila_free(value);
@@ -7562,7 +7747,7 @@ Value *eval_statement(Src *s, Env *env) {
                 }
                 case T_TAGGED_ERROR:
                     GET_TAGGED_ERROR(bod)->pos.line--;
-                [[fallthrough]];
+                    [[fallthrough]];
                 case T_ERROR: {
                     s->pos = body_end_pos;
                     for (; value[i]; ++i)
@@ -7659,8 +7844,11 @@ Value *eval_statement(Src *s, Env *env) {
         char *name = parse_ident(s);
         char *type_string = NULL;
         if (!name)
-            return vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR,
-                                     "Function needs a name! Maybe you accidentally put a lambda where a statement function would be?\nFix would be to wrap the lambda in parenthesis.");
+            return vtagged_error_pos(
+                get_pos(s), E_SYNTAX_ERROR,
+                "Function needs a name! Maybe you accidentally put a lambda "
+                "where a statement function would be?\nFix would be to wrap "
+                "the lambda in parenthesis.");
         FunctionParameters *params = parse_param_list(s);
         char **contextuals = parse_context_list(s);
         char **names;
@@ -7700,11 +7888,13 @@ Value *eval_statement(Src *s, Env *env) {
                     src_get(s);
                 }
                 int len = s->pos - start;
-                const char* error = s->src + start;
+                const char *error = s->src + start;
 
                 return vtagged_error_pos(
                     get_pos(s), E_SYNTAX_ERROR,
-                    "Expected a string literal for the return type. Got `%.*s`, maybe you meant `\"%.*s\"`", len, error, len, error);
+                    "Expected a string literal for the return type. Got "
+                    "`%.*s`, maybe you meant `\"%.*s\"`",
+                    len, error, len, error);
             }
         }
         skip_ws(s);
@@ -7803,7 +7993,7 @@ Value *eval_statement(Src *s, Env *env) {
             } else if (IS_ERROR(obj))
                 return obj;
             obj = val_copy(with_obj);
-            dict_set_str((Dict*)GET_OPAQUE(obj), "_super", with_obj);
+            dict_set_str((Dict *)GET_OPAQUE(obj), "_super", with_obj);
             mila_free(obj_name);
         }
         if (IS_ERROR(obj)) {
@@ -7816,6 +8006,8 @@ Value *eval_statement(Src *s, Env *env) {
         if (IS_ERROR(res)) {
             env_free(class_env);
             mila_free(name);
+            val_release(obj);
+            env_remove(env, name);
             return res;
         } else
             val_release(res);
@@ -7960,7 +8152,12 @@ Value *eval_source(Src *s, Env *env) {
                 char *err = GET_ERROR_MESSAGE(last);
                 ErrorType err_t = GET_ERROR_TYPE(last);
                 char *text = NULL;
-                Value *ret = vtagged_coded_error(err_t, IS_ERROR_TAGGED(last) ? GET_TAGGED_ERROR(last)->return_code : -1, "Error in line %zu column %zu\n%s", last_pos.line, last_pos.column, text=indent(err, 2));
+                Value *ret = vtagged_coded_error(
+                    err_t,
+                    IS_ERROR_TAGGED(last) ? GET_TAGGED_ERROR(last)->return_code
+                                          : -1,
+                    "Error in line %zu column %zu\n%s", last_pos.line,
+                    last_pos.column, text = indent(err, 2));
                 val_release(last);
                 mila_free(text);
                 return ret;
@@ -7982,7 +8179,11 @@ Value *eval_str(char *src, Env *env) {
         char *err = GET_ERROR_MESSAGE(res);
         ErrorType err_t = GET_ERROR_TYPE(res);
         char *text = NULL;
-        Value *ret = vtagged_coded_error(err_t, IS_ERROR_TAGGED(res) ? GET_TAGGED_ERROR(res)->return_code : -1, "Error in line %zu column %zu\n%s", last_pos.line, last_pos.column, text=indent(err, 2));
+        Value *ret = vtagged_coded_error(
+            err_t,
+            IS_ERROR_TAGGED(res) ? GET_TAGGED_ERROR(res)->return_code : -1,
+            "Error in line %zu column %zu\n%s", last_pos.line, last_pos.column,
+            text = indent(err, 2));
         src_free(S);
         val_release(res);
         mila_free(text);
@@ -7992,7 +8193,7 @@ Value *eval_str(char *src, Env *env) {
     return res;
 }
 
-Value *eval_source_filed(const char* filename, Src *s, Env *env) {
+Value *eval_source_filed(const char *filename, Src *s, Env *env) {
     Value *last = vnull();
     while (!src_eof(s)) {
         if (src_eof(s))
@@ -8010,7 +8211,12 @@ Value *eval_source_filed(const char* filename, Src *s, Env *env) {
                 char *err = GET_ERROR_MESSAGE(last);
                 ErrorType err_t = GET_ERROR_TYPE(last);
                 char *text = NULL;
-                Value *ret = vtagged_coded_error(err_t, IS_ERROR_TAGGED(last) ? GET_TAGGED_ERROR(last)->return_code : -1, "Error in %s:%zu:%zu\n%s", filename, last_pos.line, last_pos.column, text=indent(err, 2));
+                Value *ret = vtagged_coded_error(
+                    err_t,
+                    IS_ERROR_TAGGED(last) ? GET_TAGGED_ERROR(last)->return_code
+                                          : -1,
+                    "Error in %s:%zu:%zu\n%s", filename, last_pos.line,
+                    last_pos.column, text = indent(err, 2));
                 val_release(last);
                 mila_free(text);
                 return ret;
@@ -8024,7 +8230,7 @@ Value *eval_source_filed(const char* filename, Src *s, Env *env) {
     return last;
 }
 
-Value *eval_str_filed(const char* filename, char *src, Env *env) {
+Value *eval_str_filed(const char *filename, char *src, Env *env) {
     Src *S = src_new(src);
     Value *res = eval_source(S, env);
     if (IS_ERROR(res)) {
@@ -8032,7 +8238,11 @@ Value *eval_str_filed(const char* filename, char *src, Env *env) {
         char *err = GET_ERROR_MESSAGE(res);
         ErrorType err_t = GET_ERROR_TYPE(res);
         char *text = NULL;
-        Value *ret = vtagged_coded_error(err_t, IS_ERROR_TAGGED(res) ? GET_TAGGED_ERROR(res)->return_code : -1, "Error in %s:%zu:%zu\n%s", filename, last_pos.line, last_pos.column, text=indent(err, 2));
+        Value *ret = vtagged_coded_error(
+            err_t,
+            IS_ERROR_TAGGED(res) ? GET_TAGGED_ERROR(res)->return_code : -1,
+            "Error in %s:%zu:%zu\n%s", filename, last_pos.line, last_pos.column,
+            text = indent(err, 2));
         val_release(res);
         mila_free(text);
         return ret;
@@ -8044,10 +8254,11 @@ Value *eval_str_filed(const char* filename, char *src, Env *env) {
 void print_error(Value *v) {
     if (v->type == T_TAGGED_ERROR) {
         if (GET_TAGGED_ERROR(v)->type == E_EXIT) {
-            if (GET_TAGGED_ERROR(v)->return_code != -1 && GET_TAGGED_ERROR(v)->return_code != 0)
+            if (GET_TAGGED_ERROR(v)->return_code != -1 &&
+                GET_TAGGED_ERROR(v)->return_code != 0)
                 fprintf(stderr, "\n== Recieved Exit Signal [%d] ==\n%s\n",
-                    GET_TAGGED_ERROR(v)->return_code,
-                    GET_TAGGED_ERROR_MESSAGE(v));
+                        GET_TAGGED_ERROR(v)->return_code,
+                        GET_TAGGED_ERROR_MESSAGE(v));
             return;
         }
         if (GET_TAGGED_ERROR(v)->type == E_THREAD_HALT)
@@ -8056,8 +8267,8 @@ void print_error(Value *v) {
             fprintf(stderr, "\n== FATAL ERROR [%s] ==\n%s\n",
                     GET_ERROR_TYPENAME(v), GET_TAGGED_ERROR(v)->message);
         else
-            fprintf(stderr, "\n== Error [%s] ==\n%s\n",
-                    GET_ERROR_TYPENAME(v), GET_TAGGED_ERROR(v)->message);
+            fprintf(stderr, "\n== Error [%s] ==\n%s\n", GET_ERROR_TYPENAME(v),
+                    GET_TAGGED_ERROR(v)->message);
     } else if (v->type == T_ERROR) {
         fprintf(stderr, "\n== Error ==\n%s\n", GET_ERROR_MESSAGE(v));
     }
@@ -8132,8 +8343,10 @@ int invoke_file(char *name, Env *env) {
     char *_loc_dir = path_dirname_alloc(name);
     char *cwd = path_get_cwd();
     char *loc_dir = NULL;
-    if (_loc_dir[0] != '/') loc_dir = path_join_alloc(cwd, _loc_dir, NULL);
-    else loc_dir = _loc_dir;
+    if (_loc_dir[0] != '/')
+        loc_dir = path_join_alloc(cwd, _loc_dir, NULL);
+    else
+        loc_dir = _loc_dir;
     mila_free(_loc_dir);
     mila_free(cwd);
     env_set_local_raw(env, "__name__", vstring_take(path_basename_alloc(name)));
@@ -8203,8 +8416,8 @@ Value *invoke_main_file(char *name, Env *env, int argc, char *argv[]) {
     if (_loc_dir[0] != '/') {
         loc_dir = path_join_alloc(cwd, _loc_dir, NULL);
         mila_free(_loc_dir);
-    }
-    else loc_dir = _loc_dir;
+    } else
+        loc_dir = _loc_dir;
     mila_free(cwd);
     env_set_local_raw(env, "__name__", vstring_take(path_basename_alloc(name)));
     env_set_local_raw(env, "__path__", vstring_dup(name));
@@ -8253,7 +8466,8 @@ Value *invoke_main_file(char *name, Env *env, int argc, char *argv[]) {
     if (src_peek(S) == '#') {
         src_get(S);
         if (!match_char(S, '!'))
-            return vtagged_error_pos(get_pos(S), E_SYNTAX_ERROR, "Invalid shebang!");
+            return vtagged_error_pos(get_pos(S), E_SYNTAX_ERROR,
+                                     "Invalid shebang!");
         while (src_peek(S) != '\n')
             src_get(S);
     }
@@ -8325,7 +8539,8 @@ Value *invoke_main_file(char *name, Env *env, int argc, char *argv[]) {
                     path_list_remove(mila_search_path, loc_dir);
                     mila_free(loc_dir);
 #endif
-                    return vtagged_error_pos(get_pos(S), E_SYNTAX_ERROR, "Expected string annotation!");
+                    return vtagged_error_pos(get_pos(S), E_SYNTAX_ERROR,
+                                             "Expected string annotation!");
                 }
                 S->pos--; // parse_string expects openning quote
                 val_release(parse_string(S));
@@ -8348,8 +8563,10 @@ Value *invoke_file_keep_res(char *name, Env *env) {
     char *_loc_dir = path_dirname_alloc(name);
     char *cwd = path_get_cwd();
     char *loc_dir = NULL;
-    if (_loc_dir[0] != '/') loc_dir = path_join_alloc(cwd, _loc_dir, NULL);
-    else loc_dir = _loc_dir;
+    if (_loc_dir[0] != '/')
+        loc_dir = path_join_alloc(cwd, _loc_dir, NULL);
+    else
+        loc_dir = _loc_dir;
     mila_free(_loc_dir);
     mila_free(cwd);
     env_set_local_raw(env, "__name__", vstring_take(path_basename_alloc(name)));
@@ -8510,7 +8727,7 @@ void mila_global_deinit(Env *g) {
 #ifndef ML_NO_THREADING
     mila_threads_cleanup();
 #endif
-    env_free_builtins();
+    env_builtins_deinit();
     path_list_free(mila_search_path);
 }
 
@@ -8527,14 +8744,13 @@ void handle_signal(int signal) {
     _exit(signal);
 }
 
-const char *poem =
-    "0906-15d-yeliah\n\n"
-    "People Suffer\n"
-    "looking for a paradise,\n"
-    "in a world built to suffer\n"
-    "with only a promise of paradise.\n\n"
-    "Byace fovras, was estan vis et'?\n"
-    "Bya arci et', that will never change.\n";
+const char *poem = "0906-15d-yeliah\n\n"
+                   "People Suffer\n"
+                   "looking for a paradise,\n"
+                   "in a world built to suffer\n"
+                   "with only a promise of paradise.\n\n"
+                   "Byace fovras, was estan vis et'?\n"
+                   "Bya arci et', that will never change.\n";
 
 #ifndef ML_NO_MAIN
 int main(int argc, char **argv) {
@@ -8562,17 +8778,13 @@ int main(int argc, char **argv) {
                    "  t = # of types\n"
                    "Max num digits (asuming long support):\n"
                    "  %i\n",
-                   MILA_EDITION, MILA_VERSION, MILA_PATCH,
-                   sizeof(char), alignof(char),
-                   sizeof(short), alignof(short),
-                   sizeof(int), alignof(int),
-                   sizeof(long), alignof(long),
-                   sizeof(double), alignof(double),
-                   sizeof(void *), alignof(void *),
-                   sizeof(Value), alignof(Value),
-                   sizeof(ValueType), alignof(ValueType),
-                   sizeof(TaggedError), alignof(TaggedError),
-                   sizeof(Value),
+                   MILA_EDITION, MILA_VERSION, MILA_PATCH, sizeof(char),
+                   alignof(char), sizeof(short), alignof(short), sizeof(int),
+                   alignof(int), sizeof(long), alignof(long), sizeof(double),
+                   alignof(double), sizeof(void *), alignof(void *),
+                   sizeof(Value), alignof(Value), sizeof(ValueType),
+                   alignof(ValueType), sizeof(TaggedError),
+                   alignof(TaggedError), sizeof(Value),
                    sizeof(Value) + sizeof(MethodTable) * MethodTotalCount,
                    sizeof(MethodTable) * MethodTotalCount, MAX_NUMBER_DIGITS);
             return 0;
@@ -8653,18 +8865,18 @@ int main(int argc, char **argv) {
             path_list_add(mila_search_path, "~/.local/mila");
 
             env_set_raw(g, "argc", vint(argc - 2));
-            Value* list = call_native_with(g, native_list_new, NULL);
+            Value *list = call_native_with(g, native_list_new, NULL);
             for (int i = 2; i < argc; i++) {
                 Value *str = vstring_dup(argv[i]);
-                val_release(call_native_with(g, native_list_append, val_retain(list),
-                                              str, NULL));
+                val_release(call_native_with(g, native_list_append,
+                                             val_retain(list), str, NULL));
             }
             env_set_raw(g, "argv", list);
             env_set_raw(g, "__argv", vopaque(argv));
             mila_free(cwd);
             int return_code = 0;
 
-            Src* s = src_new(argv[2]);
+            Src *s = src_new(argv[2]);
             Value *res = eval_source(s, g);
             if (IS_ERROR(res)) {
                 print_error(res);
@@ -8720,17 +8932,19 @@ int main(int argc, char **argv) {
         }
 
         env_set_raw(g, "argc", vint(argc - 1));
-        Value* list = make_list(NULL);
+        Value *list = make_list(NULL);
         for (int i = 1; i < argc; i++) {
             Value *str = vstring_dup(argv[i]);
-            val_release(call_native_with(g, native_list_append, val_retain(list),
-                                          str, NULL));
+            val_release(call_native_with(g, native_list_append,
+                                         val_retain(list), str, NULL));
         }
         env_set_raw(g, "argv", list);
         env_set_raw(g, "__argv", vopaque(argv));
         char filename[2048];
-        if (argv[1][0] != '/') path_join(filename, sizeof(filename), 2, cwd, argv[1]);
-        else strcpy(filename, argv[1]);
+        if (argv[1][0] != '/')
+            path_join(filename, sizeof(filename), 2, cwd, argv[1]);
+        else
+            strcpy(filename, argv[1]);
         mila_free(cwd);
         int return_code = 0;
 
@@ -8763,11 +8977,12 @@ int main(int argc, char **argv) {
     } else {
         mila_free(cwd);
         if (argc > 1 && strcmp(argv[1], "--") == 0) {
-            Value* list = call_native_with(g, native_list_new, NULL);
+            Value *list = call_native_with(g, native_list_new, NULL);
             for (int i = 2; i < argc; i++) {
                 Value *str = vstring_dup(argv[i]);
-                val_release(call_native_with(g, native_list_append, val_retain(list),
-                                              vint(i - 2), str, NULL));
+                val_release(call_native_with(g, native_list_append,
+                                             val_retain(list), vint(i - 2), str,
+                                             NULL));
             }
             env_set_raw(g, "argv", list);
         }

@@ -33,7 +33,8 @@ FN_UNUSED static unsigned long hash_value(Value *val) {
     return hash;
 }
 
-static DictEntry *dict_entry_create(const char *key, Value *value, unsigned long hash) {
+static DictEntry *dict_entry_create(const char *key, Value *value,
+                                    unsigned long hash) {
     DictEntry *entry = (DictEntry *)mila_malloc(sizeof(DictEntry));
     if (!entry)
         return NULL;
@@ -94,7 +95,8 @@ static void dict_resize(Dict *dict) {
     dict->cache_entry = NULL;
 }
 
-static DictEntry *dict_find_entry(Dict *dict, const char *key_str, unsigned long hash) {
+static DictEntry *dict_find_entry(Dict *dict, const char *key_str,
+                                  unsigned long hash) {
     if (dict->cache_key && strcmp(dict->cache_key, key_str) == 0)
         return dict->cache_entry;
 
@@ -252,12 +254,12 @@ int dict_remove(Dict *dict, Value *key) {
                 prev->next = entry->next;
             else
                 dict->buckets[index] = entry->next;
-            
+
             if (dict->cache_entry == entry) {
                 dict->cache_key = NULL;
                 dict->cache_entry = NULL;
             }
-            
+
             dict_entry_free(entry);
             dict->size--;
             mila_free(key_str);

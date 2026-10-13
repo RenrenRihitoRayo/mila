@@ -59,7 +59,7 @@ static ThreadContext *thread_registry_get(int id) {
 static void *mila_thread_worker(void *arg) {
     if (!arg)
         return NULL;
-   ThreadContext *ctx = (ThreadContext *)arg;
+    ThreadContext *ctx = (ThreadContext *)arg;
     ctx->status = 1;
     ctx->result =
         call_function_with(NULL, ctx->func, vint(ctx->public_thread_id), NULL);

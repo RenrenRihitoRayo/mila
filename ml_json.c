@@ -13,7 +13,7 @@ typedef struct {
     size_t len;
 } StringBuffer;
 
-static inline StringBuffer* sb_new(size_t initial_capacity) {
+static inline StringBuffer *sb_new(size_t initial_capacity) {
     StringBuffer *sb = mila_malloc(sizeof(StringBuffer));
     sb->capacity = initial_capacity > 256 ? initial_capacity : 256;
     sb->data = mila_malloc(sb->capacity);
@@ -44,19 +44,19 @@ static inline void sb_append_fmt(StringBuffer *sb, const char *fmt, ...) {
     va_start(args, fmt);
     int needed = vsnprintf(NULL, 0, fmt, args);
     va_end(args);
-    
+
     if (sb->len + needed >= sb->capacity) {
         sb->capacity = (sb->len + needed) * 1.7;
         sb->data = mila_realloc(sb->data, sb->capacity);
     }
-    
+
     va_start(args, fmt);
     vsnprintf(sb->data + sb->len, needed + 1, fmt, args);
     va_end(args);
     sb->len += needed;
 }
 
-static inline char* sb_free_get(StringBuffer *sb) {
+static inline char *sb_free_get(StringBuffer *sb) {
     sb->data[sb->len] = '\0';
     char *result = sb->data;
     mila_free(sb);
@@ -75,7 +75,7 @@ typedef struct {
     size_t len;
 } FileBuffer;
 
-static inline FileBuffer* fb_new(FILE *f, size_t initial_capacity) {
+static inline FileBuffer *fb_new(FILE *f, size_t initial_capacity) {
     FileBuffer *fb = mila_malloc(sizeof(FileBuffer));
     fb->f = f;
     fb->capacity = initial_capacity;
@@ -116,7 +116,7 @@ static inline void fb_append_fmt(FileBuffer *fb, const char *fmt, ...) {
     va_start(args, fmt);
     int needed = vsnprintf(NULL, 0, fmt, args);
     va_end(args);
-    
+
     if (fb->len + needed >= fb->capacity) {
         fb_flush(fb);
         if ((size_t)needed >= fb->capacity) {
@@ -126,7 +126,7 @@ static inline void fb_append_fmt(FileBuffer *fb, const char *fmt, ...) {
             return;
         }
     }
-    
+
     va_start(args, fmt);
     vsnprintf(fb->data + fb->len, needed + 1, fmt, args);
     va_end(args);
@@ -145,18 +145,28 @@ Value *parse_dict_unified(Src *json, int parse_fn);
 Value *parse_expr_unified(Src *s, int parse_fn) {
     skip_ws(s);
     char c = src_peek(s);
-    if (c == '\0') return vnull();
-    if (isdigit((unsigned char)c) || ((c == '+' || c == '-') && isdigit((unsigned char)s->src[s->pos + 1])) || (c == '0' && (s->src[s->pos + 1] == 'x' || s->src[s->pos + 1] == 'X') && isxdigit((unsigned char)s->src[s->pos + 2])))
+    if (c == '\0')
+        return vnull();
+    if (isdigit((unsigned char)c) ||
+        ((c == '+' || c == '-') &&
+         isdigit((unsigned char)s->src[s->pos + 1])) ||
+        (c == '0' && (s->src[s->pos + 1] == 'x' || s->src[s->pos + 1] == 'X') &&
+         isxdigit((unsigned char)s->src[s->pos + 2])))
         return parse_number(s);
-    if (c == '"') return parse_string(s);
+    if (c == '"')
+        return parse_string(s);
     if (c == '[') {
         s->pos++;
         Value *list = call_native_with(NULL, native_list_new, NULL);
         if (src_peek(s) != ']') {
             for (;;) {
                 Value *a = parse_expr_unified(s, parse_fn);
-                if (IS_ERROR(a)) { val_release(list); return a; }
-                val_release(call_native_with(NULL, native_list_append, val_retain(list), a, NULL));
+                if (IS_ERROR(a)) {
+                    val_release(list);
+                    return a;
+                }
+                val_release(call_native_with(NULL, native_list_append,
+                                             val_retain(list), a, NULL));
                 if (match_char(s, ',')) {
                     skip_ws(s);
                     if (src_peek(s) == ']') {
@@ -164,22 +174,37 @@ Value *parse_expr_unified(Src *s, int parse_fn) {
                         break;
                     }
                     continue;
-                } else if (match_char(s, ']')) break;
+                } else if (match_char(s, ']'))
+                    break;
                 Pos pos = get_pos(s);
                 val_release(list);
                 fflush(stdout);
-                return verror("Expected comma or bracket at line %zu column %zu", pos.line, pos.column);
+                return verror(
+                    "Expected comma or bracket at line %zu column %zu",
+                    pos.line, pos.column);
             }
-        } else src_get(s);
+        } else
+            src_get(s);
         return list;
     }
-    if (c == '{') return parse_dict_unified(s, parse_fn);
+    if (c == '{')
+        return parse_dict_unified(s, parse_fn);
     if (is_ident_start(c)) {
         char *id = parse_ident(s);
-        if (!id) return vnull();
-        if (strcmp(id, "null") == 0) { mila_free(id); return vnull(); }
-        if (strcmp(id, "true") == 0) { mila_free(id); return vbool(1); }
-        if (strcmp(id, "false") == 0) { mila_free(id); return vbool(0); }
+        if (!id)
+            return vnull();
+        if (strcmp(id, "null") == 0) {
+            mila_free(id);
+            return vnull();
+        }
+        if (strcmp(id, "true") == 0) {
+            mila_free(id);
+            return vbool(1);
+        }
+        if (strcmp(id, "false") == 0) {
+            mila_free(id);
+            return vbool(0);
+        }
         mila_free(id);
     }
     return vnull();
@@ -192,20 +217,26 @@ Value *parse_dict_unified(Src *json, int parse_fn) {
     while (src_peek(json) != '}') {
         Value *id = NULL;
         skip_ws(json);
-        if (is_ident_start(src_peek(json))) id = vstring_take(parse_ident(json));
-        else if (src_peek(json) == '"') id = parse_string(json);
+        if (is_ident_start(src_peek(json)))
+            id = vstring_take(parse_ident(json));
+        else if (src_peek(json) == '"')
+            id = parse_string(json);
         else {
             val_release(dict);
             Pos pos = get_pos(json);
-            return verror("Expected an identifier or a string at line %zu column %zu", pos.line, pos.column);
+            return verror(
+                "Expected an identifier or a string at line %zu column %zu",
+                pos.line, pos.column);
         }
         if (!match_char(json, ':')) {
             Pos pos = get_pos(json);
             val_release(dict);
-            return verror("Expected colon at line %zu column %zu", pos.line, pos.column);
+            return verror("Expected colon at line %zu column %zu", pos.line,
+                          pos.column);
         }
         Value *value = parse_expr_unified(json, parse_fn);
-        val_release(call_native_with(NULL, native_set_dict, val_retain(dict), id, value, NULL));
+        val_release(call_native_with(NULL, native_set_dict, val_retain(dict),
+                                     id, value, NULL));
         val_release(value);
         if (match_char(json, ',')) {
             skip_ws(json);
@@ -218,7 +249,8 @@ Value *parse_dict_unified(Src *json, int parse_fn) {
             break;
         }
         Pos pos = get_pos(json);
-        return verror("Expected comma or curly bracket at line %zu column %zu", pos.line, pos.column);
+        return verror("Expected comma or curly bracket at line %zu column %zu",
+                      pos.line, pos.column);
     }
     return dict;
 }
@@ -231,13 +263,27 @@ void ascii_to_unicode(StringBuffer *sb, const char *input) {
         uint8_t byte = text[i];
         if (byte < 0x80) {
             switch (byte) {
-            case '\b': sb_append_str(sb, "\\b"); break;
-            case '\f': sb_append_str(sb, "\\f"); break;
-            case '\n': sb_append_str(sb, "\\n"); break;
-            case '\r': sb_append_str(sb, "\\r"); break;
-            case '\t': sb_append_str(sb, "\\t"); break;
-            case '"':  sb_append_str(sb, "\\\""); break;
-            case '\\': sb_append_str(sb, "\\\\"); break;
+            case '\b':
+                sb_append_str(sb, "\\b");
+                break;
+            case '\f':
+                sb_append_str(sb, "\\f");
+                break;
+            case '\n':
+                sb_append_str(sb, "\\n");
+                break;
+            case '\r':
+                sb_append_str(sb, "\\r");
+                break;
+            case '\t':
+                sb_append_str(sb, "\\t");
+                break;
+            case '"':
+                sb_append_str(sb, "\\\"");
+                break;
+            case '\\':
+                sb_append_str(sb, "\\\\");
+                break;
             default:
                 if (byte >= 0x20 && byte < 0x7F)
                     sb_append_char(sb, byte);
@@ -253,7 +299,8 @@ void ascii_to_unicode(StringBuffer *sb, const char *input) {
 Value *parse_json(Src *s) { return parse_expr_unified(s, 0); }
 Value *parse_mjson(Src *s) { return parse_expr_unified(s, 1); }
 
-static void _mila_to_json_impl(StringBuffer *sb, Value *v, int level, int include_fn);
+static void _mila_to_json_impl(StringBuffer *sb, Value *v, int level,
+                               int include_fn);
 
 static inline void serialize_escaped_string(StringBuffer *sb, const char *str) {
     sb_append_char(sb, '"');
@@ -261,49 +308,58 @@ static inline void serialize_escaped_string(StringBuffer *sb, const char *str) {
     sb_append_char(sb, '"');
 }
 
-static inline void serialize_list(StringBuffer *sb, LinkedList *list, int level, int include_fn) {
+static inline void serialize_list(StringBuffer *sb, LinkedList *list, int level,
+                                  int include_fn) {
     if (list->size == 0) {
         sb_append_str(sb, "[]");
         return;
     }
-    
+
     sb_append_str(sb, "[\n");
     for (size_t i = 0; i < list->size; ++i) {
-        for (int j = 0; j < level; ++j) sb_append_str(sb, "  ");
+        for (int j = 0; j < level; ++j)
+            sb_append_str(sb, "  ");
         _mila_to_json_impl(sb, ll_get(list, i), level + 1, include_fn);
-        if (i < list->size - 1) sb_append_char(sb, ',');
+        if (i < list->size - 1)
+            sb_append_char(sb, ',');
         sb_append_char(sb, '\n');
     }
-    for (int j = 0; j < level - 2; ++j) sb_append_str(sb, "  ");
+    for (int j = 0; j < level - 2; ++j)
+        sb_append_str(sb, "  ");
     sb_append_char(sb, ']');
 }
 
-static inline void serialize_dict(StringBuffer *sb, Dict *dict, int level, int include_fn) {
+static inline void serialize_dict(StringBuffer *sb, Dict *dict, int level,
+                                  int include_fn) {
     if (dict->size == 0) {
         sb_append_str(sb, "{}");
         return;
     }
-    
+
     sb_append_str(sb, "{\n");
     int first = 1;
-    
+
     for (size_t i = 0; i < dict->capacity; ++i) {
         for (DictEntry *entry = dict->buckets[i]; entry; entry = entry->next) {
-            if (!first) sb_append_str(sb, ",\n");
+            if (!first)
+                sb_append_str(sb, ",\n");
             first = 0;
-            for (int j = 0; j < level; ++j) sb_append_str(sb, "  ");
+            for (int j = 0; j < level; ++j)
+                sb_append_str(sb, "  ");
             sb_append_str(sb, entry->key);
             sb_append_str(sb, ": ");
             _mila_to_json_impl(sb, entry->value, level + 1, include_fn);
         }
     }
-    
+
     sb_append_char(sb, '\n');
-    for (int j = 0; j < level - 2; ++j) sb_append_str(sb, "  ");
+    for (int j = 0; j < level - 2; ++j)
+        sb_append_str(sb, "  ");
     sb_append_char(sb, '}');
 }
 
-static void _mila_to_json_impl(StringBuffer *sb, Value *v, int level, int include_fn) {
+static void _mila_to_json_impl(StringBuffer *sb, Value *v, int level,
+                               int include_fn) {
     if (!v) {
         sb_append_str(sb, "null");
         return;
@@ -335,9 +391,10 @@ static void _mila_to_json_impl(StringBuffer *sb, Value *v, int level, int includ
             sb_append_str(sb, "null");
             break;
         }
-        
+
         if (strcmp(v->type_name, "list") == 0) {
-            serialize_list(sb, (LinkedList *)GET_OPAQUE(v), level + 1, include_fn);
+            serialize_list(sb, (LinkedList *)GET_OPAQUE(v), level + 1,
+                           include_fn);
         } else if (strcmp(v->type_name, "dict") == 0) {
             serialize_dict(sb, (Dict *)GET_OPAQUE(v), level + 1, include_fn);
         } else {
@@ -349,7 +406,7 @@ static void _mila_to_json_impl(StringBuffer *sb, Value *v, int level, int includ
         if (include_fn) {
             FunctionV *fn = GET_FUNCTION(v);
             sb_append_str(sb, "fn(");
-            
+
             for (int i = 0; fn->params[i]; ++i) {
                 sb_append_str(sb, fn->params[i]);
                 if (fn->defaults[i])
@@ -357,7 +414,7 @@ static void _mila_to_json_impl(StringBuffer *sb, Value *v, int level, int includ
                 if (fn->params[i + 1])
                     sb_append_char(sb, ',');
             }
-            
+
             sb_append_str(sb, ") {\n");
             char *indented = indent(fn->body_src, level + 1);
             sb_append_str(sb, indented);
@@ -386,51 +443,61 @@ char *mila_to_mjson(Value *v) {
     return sb_free_get(sb);
 }
 
-static void _mila_to_json_file_impl(FileBuffer *fb, Value *v, int level, int include_fn);
+static void _mila_to_json_file_impl(FileBuffer *fb, Value *v, int level,
+                                    int include_fn);
 
-static inline void serialize_list_file(FileBuffer *fb, LinkedList *list, int level, int include_fn) {
+static inline void serialize_list_file(FileBuffer *fb, LinkedList *list,
+                                       int level, int include_fn) {
     if (list->size == 0) {
         fb_append_str(fb, "[]");
         return;
     }
-    
+
     fb_append_str(fb, "[\n");
     for (size_t i = 0; i < list->size; ++i) {
-        for (int j = 0; j < level; ++j) fb_append_str(fb, "  ");
+        for (int j = 0; j < level; ++j)
+            fb_append_str(fb, "  ");
         _mila_to_json_file_impl(fb, ll_get(list, i), level + 1, include_fn);
-        if (i < list->size - 1) fb_append_char(fb, ',');
+        if (i < list->size - 1)
+            fb_append_char(fb, ',');
         fb_append_char(fb, '\n');
     }
-    for (int j = 0; j < level - 2; ++j) fb_append_str(fb, "  ");
+    for (int j = 0; j < level - 2; ++j)
+        fb_append_str(fb, "  ");
     fb_append_char(fb, ']');
 }
 
-static inline void serialize_dict_file(FileBuffer *fb, Dict *dict, int level, int include_fn) {
+static inline void serialize_dict_file(FileBuffer *fb, Dict *dict, int level,
+                                       int include_fn) {
     if (dict->size == 0) {
         fb_append_str(fb, "{}");
         return;
     }
-    
+
     fb_append_str(fb, "{\n");
     int first = 1;
-    
+
     for (size_t i = 0; i < dict->capacity; ++i) {
         for (DictEntry *entry = dict->buckets[i]; entry; entry = entry->next) {
-            if (!first) fb_append_str(fb, ",\n");
+            if (!first)
+                fb_append_str(fb, ",\n");
             first = 0;
-            for (int j = 0; j < level; ++j) fb_append_str(fb, "  ");
+            for (int j = 0; j < level; ++j)
+                fb_append_str(fb, "  ");
             fb_append_str(fb, entry->key);
             fb_append_str(fb, ": ");
             _mila_to_json_file_impl(fb, entry->value, level + 1, include_fn);
         }
     }
-    
+
     fb_append_char(fb, '\n');
-    for (int j = 0; j < level - 2; ++j) fb_append_str(fb, "  ");
+    for (int j = 0; j < level - 2; ++j)
+        fb_append_str(fb, "  ");
     fb_append_char(fb, '}');
 }
 
-static void _mila_to_json_file_impl(FileBuffer *fb, Value *v, int level, int include_fn) {
+static void _mila_to_json_file_impl(FileBuffer *fb, Value *v, int level,
+                                    int include_fn) {
     if (!v) {
         fb_append_str(fb, "null");
         return;
@@ -460,13 +527,27 @@ static void _mila_to_json_file_impl(FileBuffer *fb, Value *v, int level, int inc
             uint8_t byte = text[i];
             if (byte < 0x80) {
                 switch (byte) {
-                case '\b': fb_append_str(fb, "\\b"); break;
-                case '\f': fb_append_str(fb, "\\f"); break;
-                case '\n': fb_append_str(fb, "\\n"); break;
-                case '\r': fb_append_str(fb, "\\r"); break;
-                case '\t': fb_append_str(fb, "\\t"); break;
-                case '"':  fb_append_str(fb, "\\\""); break;
-                case '\\': fb_append_str(fb, "\\\\"); break;
+                case '\b':
+                    fb_append_str(fb, "\\b");
+                    break;
+                case '\f':
+                    fb_append_str(fb, "\\f");
+                    break;
+                case '\n':
+                    fb_append_str(fb, "\\n");
+                    break;
+                case '\r':
+                    fb_append_str(fb, "\\r");
+                    break;
+                case '\t':
+                    fb_append_str(fb, "\\t");
+                    break;
+                case '"':
+                    fb_append_str(fb, "\\\"");
+                    break;
+                case '\\':
+                    fb_append_str(fb, "\\\\");
+                    break;
                 default:
                     if (byte >= 0x20 && byte < 0x7F)
                         fb_append_char(fb, byte);
@@ -486,9 +567,10 @@ static void _mila_to_json_file_impl(FileBuffer *fb, Value *v, int level, int inc
             fb_append_str(fb, "null");
             break;
         }
-        
+
         if (strcmp(v->type_name, "list") == 0) {
-            serialize_list_file(fb, (LinkedList *)GET_OPAQUE(v), level, include_fn);
+            serialize_list_file(fb, (LinkedList *)GET_OPAQUE(v), level,
+                                include_fn);
         } else if (strcmp(v->type_name, "dict") == 0) {
             serialize_dict_file(fb, (Dict *)GET_OPAQUE(v), level, include_fn);
         } else {
@@ -500,7 +582,7 @@ static void _mila_to_json_file_impl(FileBuffer *fb, Value *v, int level, int inc
         if (include_fn) {
             FunctionV *fn = GET_FUNCTION(v);
             fb_append_str(fb, "fn(");
-            
+
             for (int i = 0; fn->params[i]; ++i) {
                 fb_append_str(fb, fn->params[i]);
                 if (fn->defaults[i])
@@ -508,7 +590,7 @@ static void _mila_to_json_file_impl(FileBuffer *fb, Value *v, int level, int inc
                 if (fn->params[i + 1])
                     fb_append_char(fb, ',');
             }
-            
+
             fb_append_str(fb, ") {\n");
             char *indented = indent(fn->body_src, level);
             fb_append_str(fb, indented);

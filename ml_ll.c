@@ -169,9 +169,7 @@ Value **ll_to_iter(LinkedList *list) {
     if (!arr)
         return NULL;
     size_t i = 1;
-    ITERATE_LIST(list) {
-        arr[i++] = val_retain(current->value);
-    }
+    ITERATE_LIST(list) { arr[i++] = val_retain(current->value); }
     arr[i] = NULL;
     arr[0] = vuint(i);
     return arr;

@@ -27,10 +27,11 @@ Value* native_fn(Env* env, int argc, Value** argv) {
 	return vstring_dup("Hello, world!");
 }
 
-void _mila_lib_init(Env* g) {
+int _mila_lib_init(Env* g) {
 	printf("Library init!\n");
 }
 
+// if deinit failes it is advised to abort ALWAYS
 void _mila_lib_deinit(Env* g) {
 	printf("Library cleanup!\n");
 }

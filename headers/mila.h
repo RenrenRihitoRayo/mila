@@ -103,9 +103,10 @@ extern _Thread_local double __tmp_float;
       GET_ERROR_TYPE(v) == E_THREAD_HALT))
 #define GET_STRING(val) (val ? (char *)val->v : NULL)
 #define GET_INTEGER(val) (val ? (long)val->v : 0)
-#define GET_INTEGER_REF(val) (val ? (long*)&val->v : 0)
+#define GET_INTEGER_REF(val) (val ? (long *)&val->v : 0)
 #define GET_UINTEGER(val) (val ? (unsigned long)val->v : 0)
-#define GET_FLOAT(val) (memcpy(&__tmp_float, &(val->v), sizeof(double)), __tmp_float)
+#define GET_FLOAT(val)                                                         \
+    (memcpy(&__tmp_float, &(val->v), sizeof(double)), __tmp_float)
 #define GET_BOOL(val) (val ? (long)val->v : 0)
 #define GET_OPAQUE(val) (val ? (void *)val->v : NULL)
 #define GET_FUNCTION(val) (val ? (FunctionV *)val->v : NULL)
@@ -115,8 +116,8 @@ extern _Thread_local double __tmp_float;
                                  : GET_TAGGED_ERROR_MESSAGE(val))              \
          : NULL)
 #define GET_TAGGED_ERROR_MESSAGE(val)                                          \
-    (val ? ((TaggedError*)(val->v))->message : NULL)
-#define GET_TAGGED_ERROR(val) ((TaggedError*)val->v)
+    (val ? ((TaggedError *)(val->v))->message : NULL)
+#define GET_TAGGED_ERROR(val) ((TaggedError *)val->v)
 #define OWNED(val) (val->type = T_OWNED_OPAQUE)
 #define UNOWNED(val) (val->type = T_OPAQUE)
 
@@ -179,6 +180,7 @@ typedef enum __attribute__((packed)) {
     BMethodDefault,
     BMethodCallMethod,            // obj:method() syntax
     BMethodCallNamespaceFunction, // obj::method() syntax
+    BReadAttribute,               // obj:?attribute syntax
 } MethodType_Internal; // used by VIOO instances and true primitives (internal
                        // representation)
 
@@ -281,6 +283,12 @@ typedef struct Env Env;
 typedef Value *(*NativeFn)(Env *env, int argc, Value **argv);
 typedef void *MethodTable;
 
+extern MethodTable* list_meta;
+extern MethodTable* dict_meta;
+extern MethodTable* file_meta;
+extern MethodTable* range_meta;
+extern MethodTable* istring_meta;
+
 #define VAR_NORM 0
 #define VAR_CONST 1
 
@@ -295,7 +303,8 @@ typedef struct Var {
 } Var;
 
 #define ITERATE_ENV(env) for (Var *var = (env)->vars; var; var = var->next)
-#define ITERATE_ENV_REC(env) for (Env *current = env; current; current = current->parent)
+#define ITERATE_ENV_REC(env)                                                   \
+    for (Env *current = env; current; current = current->parent)
 
 struct Env {
     Var *vars;
@@ -351,6 +360,10 @@ int env_set_local_raw(Env *e, const char *name, Value *val);
 int env_set_raw(Env *e, const char *name, Value *val);
 // Register a native
 void env_register_native(Env *env, const char *name, NativeFn fn);
+// Initiate built ins (called by env_register_builtins), safe to call more than once
+void env_builtins_init();
+// Deinit built ins, safe to call more than once
+void env_builtins_deinit();
 // Register built ins
 void env_register_builtins(Env *g);
 
@@ -379,7 +392,7 @@ void val_set_method_table(MethodTable *v, MethodType t, void *func);
 // Own a value
 Value *val_retain(Value *v);
 // Disown a value
-void val_release(Value *v);
+Value* val_release(Value *v);
 // Free a value regardless of refcount
 void val_kill(Value *v);
 // Integer contructor
@@ -511,24 +524,24 @@ double get_unix_timestamp(void);
     for (size_t _i = 0; _i < (dict)->capacity; ++_i)                           \
         for (DictEntry *entry = (dict)->buckets[_i]; entry; entry = entry->next)
 
-#define ITERATE_LIST(x) \
+#define ITERATE_LIST(x)                                                        \
     for (LLNode *current = (x)->head; current != NULL; current = current->next)
 
 // THESE ARE INTERNAL
-#define GET_ERROR_TYPENAME(val)                                         \
+#define GET_ERROR_TYPENAME(val)                                                \
     (val ? (val->type == T_TAGGED_ERROR                                        \
-                ? MILA_ERROR_NAMES[((TaggedError*)(val->v))->type]                  \
+                ? MILA_ERROR_NAMES[((TaggedError *)(val->v))->type]            \
                 : "???")                                                       \
          : "???")
 #define GET_ERROR_TYPE(val)                                                    \
-    (IS_ERROR_TAGGED(val) ? ((TaggedError*)(val->v))->type : E_GENERIC)
+    (IS_ERROR_TAGGED(val) ? ((TaggedError *)(val->v))->type : E_GENERIC)
 #define GET_TYPE(v) (v ? v->type : T_WHAT)
 
 #define HANDLE_RETURN(val)                                                     \
     {                                                                          \
         if (val && val->type == T_RETURN) {                                    \
             Value *tmp = (void *)val->v;                                       \
-            val_release(val);                                              \
+            val_release(val);                                                  \
             return tmp;                                                        \
         }                                                                      \
     }
@@ -667,8 +680,8 @@ struct TaggedError {
 // Primitives are boxed, minimum size 40 bytes.
 // worst case is 136 Bytes VIOO
 struct Value {
-    ValueType type;            // 4 bytes
-    char owns_table;           // check if table can be freed or not (1 byte)
+    ValueType type;  // 4 bytes
+    char owns_table; // check if table can be freed or not (1 byte)
 #ifdef ML_USE_REF_SHORT
     unsigned short refcount; // simple refcount (2 bytes)
 #else
@@ -732,8 +745,9 @@ Value *binary_op_objects(Env *env, char right, Value *a, MethodType op,
 int precedence_of(MethodType op);
 MethodType parse_op(Src *s);
 Value *eval_expr_prec(Src *s, Env *env, int min_prec);
-Value* handle_namespaced_call(Src *s, Env *env, Value* obj);
-Value* handle_method_call(Src *s, Env *env, Value* obj);
+Value *handle_namespaced_call(Src *s, Env *env, Value *obj);
+Value *handle_method_call(Src *s, Env *env, Value *obj);
+Value *handle_attribute_read(Src *s, Env *env, Value *obj);
 Value *eval_expr(Src *s, Env *env);
 Value *eval_statement_fn(Src *s, Env *env);
 Value *eval_statement(Src *s, Env *env);
@@ -758,9 +772,9 @@ Value *eval_source(Src *s, Env *env);
 // Evaluate a string
 Value *eval_str(char *src, Env *env);
 // Evaluate a Src* and make sure errors get the file name
-Value *eval_source_filed(const char* filename, Src *s, Env *env);
+Value *eval_source_filed(const char *filename, Src *s, Env *env);
 // Evaluate a string and make sure the erros get the file name
-Value *eval_str_filed(const char* filename, char *src, Env *env);
+Value *eval_str_filed(const char *filename, char *src, Env *env);
 // Run a file
 int run_file(char *name, Env *env);
 // Run a file and get its return value
@@ -795,8 +809,10 @@ void mila_deinit(Env *env);
 
 char *substitute_text(const char *needle, Value *replacement, const char *text);
 
-__attribute__((malloc, alloc_size(1), returns_nonnull)) void *mila_malloc(size_t size);
-__attribute__((malloc, alloc_size(2), returns_nonnull)) void *mila_realloc(void *ptr, size_t size);
+__attribute__((malloc, alloc_size(1), returns_nonnull)) void *
+mila_malloc(size_t size);
+__attribute__((malloc, alloc_size(2), returns_nonnull)) void *
+mila_realloc(void *ptr, size_t size);
 void mila_free(void *ptr);
 
 // Misc

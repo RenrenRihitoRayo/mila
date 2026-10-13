@@ -124,6 +124,10 @@ references.
 Note you can chain method calls and namespaced calls.
 IE `a:b():c()` and `a::b()::c()`
 
+Object attributes can be accessed via the `:?` (field) operator which can be chained as such: `obj:?attr:?nested_attr`, note
+you can mix all three operators `obj::function:method():?field`, but to index a attribute accessed by the field operator, you must wrap
+the read in parenthesis first, like `(obj:?attr)[index]`
+
 ## <a id="expr"></a>Expressions
 
 MiLa has most common binary and unary operations with certain caveats.

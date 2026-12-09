@@ -25,7 +25,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <uchar.h>
 
 #include "ml_dict.h"
 #include "ml_json.c"
@@ -48,13 +47,11 @@
 #endif
 
 #include <dirent.h>
-#include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <sys/stat.h>
 #include <sys/time.h>
-#include <termios.h>
 #include <unistd.h>
 
 #include <time.h>
@@ -200,7 +197,7 @@ Value *native_qsort(Env *env, int argc, Value **argv) {
     qsort(list + 1, GET_UINTEGER(list[0]) - 1, sizeof(Value *),
           (void *)item_qsort_compare);
     Value *res = make_list(NULL);
-    for (unsigned long i = 1; i < GET_UINTEGER(list[0]); i++) {
+    for (ml_ulong i = 1; i < GET_UINTEGER(list[0]); i++) {
         val_release(call_native_with(NULL, native_list_append, val_retain(res),
                                      val_retain(list[i]), NULL));
         val_release(list[i]);
@@ -284,7 +281,7 @@ Value *native_map(Env *env, int argc, Value **argv) {
     Value *list = make_list(NULL);
     Value **source = ll_to_iter((LinkedList *)GET_OPAQUE(argv[0]));
     // 1 because source[0] is the iter length.
-    for (unsigned long i = 1; i < GET_UINTEGER(source[0]); ++i) {
+    for (ml_ulong i = 1; i < GET_UINTEGER(source[0]); ++i) {
         Value *enumerated_val =
             call_function_with(env, argv[1], source[i], NULL);
         if (IS_ERROR(enumerated_val)) {
@@ -313,7 +310,7 @@ Value *native_filter(Env *env, int argc, Value **argv) {
     Value *list = make_list(NULL);
     Value **source = ll_to_iter((LinkedList *)GET_OPAQUE(argv[0]));
     // 1 because source[0] is the iter length.
-    for (unsigned long i = 1; i < GET_UINTEGER(source[0]); ++i) {
+    for (ml_ulong i = 1; i < GET_UINTEGER(source[0]); ++i) {
         Value *enumerated_val =
             call_function_with(env, argv[1], val_retain(source[i]), NULL);
         if (is_truthy(enumerated_val))
@@ -328,10 +325,10 @@ Value *native_filter(Env *env, int argc, Value **argv) {
 
 Value *native_cast_int(Env *env, int argc, Value **argv) {
     (void)env;
-    long i = 0;
+    ml_long i = 0;
     if (argc == 1 && argv[0]->type == T_STRING) {
         char *end;
-        i = strtol(GET_STRING(argv[0]), &end, 10);
+        i = ml_strtol(GET_STRING(argv[0]), &end, 10);
 
         if (*end != '\0') {
             char *buffer = NULL;
@@ -403,7 +400,7 @@ Value *native_cast_int_to_float(Env *env, int argc, Value **argv) {
 Value *native_cast_float_to_int(Env *env, int argc, Value **argv) {
     (void)env;
     if (argc == 1 && argv[0]->type == T_FLOAT) {
-        return vint((long)GET_FLOAT(argv[0]));
+        return vint((ml_long)GET_FLOAT(argv[0]));
     } else {
         return verror(
             "cast.f2i(float): Expected 1 argument (float) float. Got %s",
@@ -645,6 +642,14 @@ Value *native_file_transform(Env *env, int argc, Value **argv) {
     return val_retain(argv[0]);
 }
 
+Value *native_file_remove(Env *env, int argc, Value **argv) {
+    if (argc != 1 || GET_TYPE(argv[0]) != T_STRING)
+        verror("file.remove(f: \"string\"): Expects a path!");
+    if (!remove(GET_STRING(argv[0])))
+        return verror("file.remove(f: \"string\"): %s", strerror(errno));
+    return vnull();
+}
+
 Value *native_file_list_dir(Env *e, int argc, Value **argv) {
     Value *l = call_native_with(NULL, native_list_new, NULL);
     DIR *dir;
@@ -654,6 +659,7 @@ Value *native_file_list_dir(Env *e, int argc, Value **argv) {
     char *dir_name = argc == 1 ? GET_STRING(argv[0]) : ".";
     dir = opendir(dir_name);
     if (dir == NULL) {
+        val_release(l);
         return verror("opendir failed");
     }
 
@@ -663,7 +669,8 @@ Value *native_file_list_dir(Env *e, int argc, Value **argv) {
             continue;
 
         char name[2048];
-        if (dir_name[strlen(dir_name) - 1] != '/')
+        if (dir_name[strlen(dir_name) - 1] != '/' &&
+            dir_name[strlen(dir_name) - 1] != '\\')
             sprintf(name, "%s/%s", dir_name, entry->d_name);
         else
             sprintf(name, "%s%s", dir_name, entry->d_name);
@@ -674,20 +681,26 @@ Value *native_file_list_dir(Env *e, int argc, Value **argv) {
                 val_release(call_native_with(
                     NULL, native_list_append, val_retain(l),
                     make_dict(vstring_dup("name"), vstring_dup(entry->d_name),
-                              vstring_dup("type"), vstring_dup("d"), NULL),
+                              vstring_dup("type"), vstring_dup("d"),
+                              vstring_dup("modified_on"), vint(st.st_mtime),
+                              vstring_dup("created_on"), vint(st.st_ctime), NULL),
                     NULL));
             } else {
                 val_release(call_native_with(
                     NULL, native_list_append, val_retain(l),
                     make_dict(vstring_dup("name"), vstring_dup(entry->d_name),
-                              vstring_dup("type"), vstring_dup("f"), NULL),
+                              vstring_dup("type"), vstring_dup("f"),
+                              vstring_dup("modified_on"), vint(st.st_mtime),
+                              vstring_dup("created_on"), vint(st.st_ctime), NULL),
                     NULL));
             }
         } else {
             val_release(call_native_with(
                 NULL, native_list_append, val_retain(l),
                 make_dict(vstring_dup("name"), vstring_dup(entry->d_name),
-                          vstring_dup("type"), vstring_dup("?"), NULL),
+                          vstring_dup("type"), vstring_dup("?"),
+                          vstring_dup("modified_on"), vint(0),
+                          vstring_dup("created_on"), vint(0), NULL),
                 NULL));
         }
     }
@@ -723,7 +736,7 @@ Value *native_fprint_bytes(Env *env, int argc, Value **argv) {
             "fprint_bytes(file, bytes): file handle is closed or invalid.");
     }
     Value **list = ll_to_iter((LinkedList *)GET_OPAQUE(argv[1]));
-    for (unsigned long i = 1; i < GET_UINTEGER(list[0]); i++) {
+    for (ml_ulong i = 1; i < GET_UINTEGER(list[0]); i++) {
         char c = GET_INTEGER(list[i]);
         fwrite(&c, 1, 1, f);
         val_release(list[i]);
@@ -744,7 +757,7 @@ Value *native_fread(Env *env, int argc, Value **argv) {
         return verror(
             "fread(file, num_bytes): file handle is closed or invalid.");
     }
-    long n = GET_INTEGER(argv[1]);
+    ml_long n = GET_INTEGER(argv[1]);
     if (n <= 0)
         return vstring_dup("");
 
@@ -819,7 +832,7 @@ Value *native_fread_bytes(Env *env, int argc, Value **argv) {
         return verror(
             "fread_bytes(file, num_bytes): file handle is closed or invalid.");
     }
-    long n = GET_INTEGER(argv[1]);
+    ml_long n = GET_INTEGER(argv[1]);
     if (n <= 0)
         return vstring_dup("");
 
@@ -829,7 +842,7 @@ Value *native_fread_bytes(Env *env, int argc, Value **argv) {
 
     Value *list = make_list(NULL);
     size_t read_bytes = fread(buf, 1, n, f);
-    for (unsigned long i = 0; i < read_bytes; i++) {
+    for (ml_ulong i = 0; i < read_bytes; i++) {
         val_release(call_native_with(NULL, native_list_append, val_retain(list),
                                      vint(buf[i]), NULL));
     }
@@ -849,7 +862,7 @@ Value *native_fread_all(Env *env, int argc, Value **argv) {
         return verror("fread_all(file): file handle is closed or invalid.");
     }
     fseek(f, 0, SEEK_END);
-    long n = ftell(f);
+    ml_long n = ftell(f);
     if (n < 0) {
         return verror("ftell in fread_all: %s", strerror(errno));
     }
@@ -879,7 +892,7 @@ Value *native_fread_all_bytes(Env *env, int argc, Value **argv) {
         return verror("fread_all(file): file handle is closed or invalid.");
     }
     fseek(f, 0, SEEK_END);
-    long n = ftell(f);
+    ml_long n = ftell(f);
     if (n < 0) {
         return verror("ftell in fread_all_bytes: %s", strerror(errno));
     }
@@ -891,7 +904,7 @@ Value *native_fread_all_bytes(Env *env, int argc, Value **argv) {
 
     Value *list = make_list(NULL);
     size_t read_bytes = fread(buf, 1, n, f);
-    for (unsigned long i = 0; i < read_bytes; i++) {
+    for (ml_ulong i = 0; i < read_bytes; i++) {
         val_release(call_native_with(NULL, native_list_append, val_retain(list),
                                      vint(buf[i]), NULL));
     }
@@ -913,7 +926,7 @@ Value *native_fseek(Env *env, int argc, Value **argv) {
         return verror(
             "fseek(file, offset, whence): file handle is closed or invalid.");
     }
-    long offset = GET_INTEGER(argv[1]);
+    ml_long offset = GET_INTEGER(argv[1]);
     int whence = (int)GET_INTEGER(argv[2]);
     int c_whence;
 
@@ -946,7 +959,7 @@ Value *native_ftell(Env *env, int argc, Value **argv) {
     if (!f) {
         return verror("ftell(file): file handle is closed or invalid.");
     }
-    long pos = ftell(f);
+    ml_long pos = ftell(f);
     if (pos < 0) {
         return verror("ftell: %s", strerror(errno));
     }
@@ -1017,18 +1030,13 @@ Value *native_time_sleep(Env *env, int argc, Value **argv) {
         return verror("time_sleep(time): invalid number of arguments given.");
     }
     if (GET_TYPE(argv[0]) == T_INT)
-        sleep(GET_INTEGER(argv[0]));
+        ml_sleep_us((uint64_t)GET_INTEGER(argv[0]) * 1000000);
     else if (GET_TYPE(argv[0]) == T_UINT)
-        sleep(GET_UINTEGER(argv[0]));
+        ml_sleep_us((uint64_t)GET_UINTEGER(argv[0]) * 1000000);
     return vnull();
 }
 
-void sleep_micros(uint64_t microseconds) {
-    struct timespec ts;
-    ts.tv_sec = microseconds / 1000000;
-    ts.tv_nsec = (microseconds % 1000000) * 1000;
-    nanosleep(&ts, NULL);
-}
+void sleep_micros(uint64_t microseconds) { ml_sleep_us(microseconds); }
 
 Value *native_time_sleep_ms(Env *env, int argc, Value **argv) {
     (void)argc;
@@ -1042,7 +1050,7 @@ Value *native_time_sleep_ms(Env *env, int argc, Value **argv) {
         return verror(
             "time_sleep_ms(time): expected argument to be numerical.");
     }
-    unsigned long t = to_uint(argv[0]);
+    ml_ulong t = to_uint(argv[0]);
     sleep_micros(t * 1000);
     return vnull();
 }
@@ -1343,8 +1351,9 @@ Value *native_own(Env *e, int argc, Value **argv) {
         // NOTE: not recomended to directly access value fields!
         argv[0]->type = T_OWNED_OPAQUE;
         return val_retain(argv[0]);
-    }
-    return verror(
+    } else if (argc == 1 && GET_TYPE(argv[0]) == T_OWNED_OPAQUE) {
+        return val_retain(argv[0]); // return unchanged
+    } return verror(
         "own(ptr): Must have a pointer to convert into owned opaque!");
 }
 
@@ -1379,7 +1388,7 @@ Value *istring_to_iter(Value *self) {
         iter[i] = vstring_dup((char[]){str[i - 1], 0});
     }
     iter[slen] = NULL;
-    iter[0] = vuint((unsigned long)slen);
+    iter[0] = vuint((ml_ulong)slen);
     return vopaque(iter);
 }
 
@@ -1398,14 +1407,14 @@ Value *native_as_opaque(Env *e, int argc, Value **argv) {
         return verror("as_opaque(v): Must have one argument!");
     switch (GET_TYPE(argv[0])) {
     case T_INT: {
-        long *ptr = NULL;
-        ptr = (long *)mila_malloc(sizeof(long));
+        ml_long *ptr = NULL;
+        ptr = (ml_long *)mila_malloc(sizeof(ml_long));
         *ptr = GET_INTEGER(argv[0]);
         return vowned_opaque(ptr);
     } break;
     case T_UINT: {
-        unsigned long *ptr = NULL;
-        ptr = (unsigned long *)mila_malloc(sizeof(unsigned long));
+        ml_ulong *ptr = NULL;
+        ptr = (ml_ulong *)mila_malloc(sizeof(ml_ulong));
         *ptr = GET_UINTEGER(argv[0]);
         return vowned_opaque(ptr);
     } break;
@@ -1450,8 +1459,8 @@ Value *native_srandom(Env *env, int argc, Value **argv) {
 
 Value *native_random(Env *env, int argc, Value **argv) {
     if (argc == 2 && GET_TYPE(argv[0]) == T_INT && GET_TYPE(argv[1]) == T_INT) {
-        long min = GET_INTEGER(argv[0]);
-        long max = GET_INTEGER(argv[1]);
+        ml_long min = GET_INTEGER(argv[0]);
+        ml_long max = GET_INTEGER(argv[1]);
         return vint((rand() % (max - min)) + min);
     }
     return verror("random(lower, upper): Expected two integer arguments.");
@@ -1529,10 +1538,10 @@ Value *native_from_opaque(Env *e, int argc, Value **argv) {
         return vstring_take(GET_OPAQUE(argv[1]));
     }
     if (strcmp(GET_STRING(argv[0]), "long") == 0) {
-        return vint(*(long *)GET_OPAQUE(argv[1]));
+        return vint(*(ml_long *)GET_OPAQUE(argv[1]));
     }
     if (strcmp(GET_STRING(argv[0]), "ulong") == 0) {
-        return vuint(*(unsigned long *)GET_OPAQUE(argv[1]));
+        return vuint(*(ml_ulong *)GET_OPAQUE(argv[1]));
     }
     if (strcmp(GET_STRING(argv[0]), "int") == 0) {
         return vint(*(int *)GET_OPAQUE(argv[1]));
@@ -1976,6 +1985,7 @@ void env_register_builtins(Env *g) {
     env_register_native(g, "ftell", native_ftell);
     env_register_native(g, "fflush", native_fflush);
     env_register_native(g, "file.exists", native_file_exists);
+    env_register_native(g, "file.remove", native_file_remove);
     env_register_native(g, "file.is_file", native_file_is_file);
     env_register_native(g, "file.is_dir", native_file_is_dir);
     env_register_native(g, "file.list_dir", native_file_list_dir);
@@ -1990,6 +2000,7 @@ void env_register_builtins(Env *g) {
 #else
     env_set_raw(g, "PATH_SEP", vstring_dup("/"));
 #endif
+    env_set_raw(g, "LIB_EXT", vstring_dup(ML_LIB_EXT));
     env_set_raw(g, "stderr", vopaque_extra(stderr, NULL, "file"));
     env_set_raw(g, "stdout", vopaque_extra(stdout, NULL, "file"));
     env_set_raw(g, "stdin", vopaque_extra(stdin, NULL, "file"));
@@ -2132,6 +2143,8 @@ void env_register_builtins(Env *g) {
     env_register_native(g, "sys.get_pid", native_sys_get_pid);
     env_register_native(g, "sys.setenv", native_sys_setenv);
     env_register_native(g, "sys.getenv", native_sys_getenv);
+    env_register_native(g, "sys.get_distro", native_sys_get_distro);
+    env_register_native(g, "sys.be_free", native_sys_be_free);
 #endif
     // === Modules and Libs
 #ifndef ML_NO_ACE

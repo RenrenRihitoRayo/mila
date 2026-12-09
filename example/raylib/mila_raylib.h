@@ -4,13 +4,41 @@
 #include <stdio.h>
 
 // Color(...) constructor
+#ifndef RAYLIB_H /* types already come from raylib.h */
 typedef struct {
     unsigned char r;
     unsigned char b;
     unsigned char g;
     unsigned char a;
 } Color;
+#endif
 
+#undef LIGHTGRAY
+#undef GRAY
+#undef DARKGRAY
+#undef YELLOW
+#undef GOLD
+#undef ORANGE
+#undef PINK
+#undef RED
+#undef MAROON
+#undef GREEN
+#undef LIME
+#undef DARKGREEN
+#undef SKYBLUE
+#undef BLUE
+#undef DARKBLUE
+#undef PURPLE
+#undef VIOLET
+#undef DARKPURPLE
+#undef BEIGE
+#undef BROWN
+#undef DARKBROWN
+#undef WHITE
+#undef BLACK
+#undef BLANK
+#undef MAGENTA
+#undef RAYWHITE
 const Color LIGHTGRAY  = (Color){ 200, 200, 200, 255 };   // Light Gray
 const Color GRAY       = (Color){ 130, 130, 130, 255 };   // Gray
 const Color DARKGRAY   = (Color){ 80, 80, 80, 255 };      // Dark Gray
@@ -39,6 +67,7 @@ const Color MAGENTA    = (Color){ 255, 0, 255, 255 };     // Magenta
 const Color RAYWHITE   = (Color){ 245, 245, 245, 255 };   // My own White (raylib logo)
 
 
+#ifndef RAYLIB_H
 // Rectangle(...) constructor
 typedef struct Rectangle {
     float x;                // Rectangle top-left corner position x
@@ -176,7 +205,9 @@ typedef enum {
     KEY_VOLUME_UP       = 24,       // Key: Android volume up button
     KEY_VOLUME_DOWN     = 25        // Key: Android volume down button
 } KeyboardKey;
+#endif
 
+#ifndef RAYLIB_H
 typedef struct Texture {
     unsigned int id;        // OpenGL texture id
     int width;              // Texture base width
@@ -190,6 +221,7 @@ typedef struct {
     Texture texture;
     Texture depth;
 } RenderTexture;
+#endif
 
 Texture get_texture(RenderTexture tex) {
     return tex.texture;
@@ -200,13 +232,13 @@ void EndTextureMode(void);
 RenderTexture LoadRenderTexture(int width, int height);
 void DrawTextureRec(Texture2D texture, Rectangle source, Vector2 position, Color tint);
 void DrawLine(int startPosX, int startPosY, int endPosX, int endPosY, Color color); 
-void InitWindow(int width, int height, char* title);
+void InitWindow(int width, int height, const char* title);
 bool WindowShouldClose(void);
 void BeginDrawing(void);
 void EndDrawing(void);
 void ClearBackground(Color bg);
 void DrawRectangle(int x, int y, int width, int height, Color color);
-void DrawText(char* text, int x, int y, int font_size, Color color);
+void DrawText(const char* text, int x, int y, int font_size, Color color);
 bool IsKeyDown(int key);
 bool IsKeyPressed(int key);
 void SetTargetFPS(int);

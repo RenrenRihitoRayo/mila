@@ -8,7 +8,7 @@ typedef struct DictEntry {
     char *key;
     Value *value;
     struct DictEntry *next;
-    unsigned long hash;
+    ml_ulong hash;
 } DictEntry;
 
 typedef struct {
@@ -27,11 +27,11 @@ typedef struct {
 #define INITIAL_CAPACITY 16
 #define LOAD_FACTOR 0.75
 
-void hash_set_seed(unsigned long seed);
-static unsigned long hash_string(const char *str);
-FN_UNUSED static unsigned long hash_value(Value *val);
+void hash_set_seed(ml_ulong seed);
+static ml_ulong hash_string(const char *str);
+FN_UNUSED static ml_ulong hash_value(Value *val);
 static DictEntry *dict_entry_create(const char *key, Value *value,
-                                    unsigned long hash);
+                                    ml_ulong hash);
 static void dict_entry_free(DictEntry *entry);
 Dict *dict_create();
 static void dict_resize(Dict *dict);

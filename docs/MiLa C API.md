@@ -266,11 +266,11 @@ By default MiLa value instances are refcounted.
 	Return a new string of which all of the occurrence of `needle` has been
 	replaced with `replacement`.
 
-* `Value* vint(long num);`
+* `Value* vint(ml_long num);`
 
 	Create an int.
 
-* `Value* vuint(unsigned long num);`
+* `Value* vuint(ml_ulong num);`
 
 	Create a uint.
 
@@ -403,9 +403,9 @@ These functions casts a numerical type to another numerical type.
 These are helpful when your function takes in any numerical type
 but needs a specific C primitive.
 
-* `unsigned long to_uint(Value* value)`
+* `ml_ulong to_uint(Value* value)`
 
-* `long to_int(Value* value)`
+* `ml_long to_int(Value* value)`
 
 * `double to_float(Value* value)`
 
@@ -417,8 +417,8 @@ MiLa has different enums for different kinds of types.
 
 | C Enum Type      | MiLa Type      | C Type                   |
 |------------------|----------------|--------------------------|
-| `T_INT`          | `int`          | `long`                   |
-| `T_UINT`         | `uint`         | `unsigned long`          |
+| `T_INT`          | `int`          | `ml_long`                |
+| `T_UINT`         | `uint`         | `ml_ulong`               |
 | `T_FLOAT`        | `float`        | `double`                 |
 | `T_STRING`       | `string`       | `char*`                  |
 | `T_OPAQUE`       | `opaque`       | `const void*`            |
@@ -448,3 +448,10 @@ corresponding to a method.
 | `%`          | TMethodBinop   |
 | `v[...]`     | BMethodGetItem |
 | `set v[...]` | TMethodSetItem |
+
+## Portability
+
+* `ml_long` / `ml_ulong` are `long` / `unsigned long` on Linux, macOS and BSD,
+  and `long long` on Windows (where `long` is 32-bit).
+* Mark symbols a native library exports with `ML_EXPORT` (needed on Windows).
+* `ml_compat.h` has the shims (dlopen on Windows, sleep, clocks, setenv).

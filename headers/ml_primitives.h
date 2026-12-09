@@ -11,9 +11,9 @@ extern MethodTable *range_meta;
 extern MethodTable *istring_meta;
 
 typedef struct {
-    long start;
-    long end;
-    long step;
+    ml_long start;
+    ml_long end;
+    ml_long step;
 } Range;
 
 typedef struct {
@@ -54,7 +54,7 @@ Value *array_to_iter(Value *self);
 ArrayIterState *array_iter_init(Value *self);
 Value *array_iter_next(ArrayIterState *state);
 void array_iter_cleanup(ArrayIterState *state);
-long range_len(long start, long stop, long step);
+ml_long range_len(ml_long start, ml_long stop, ml_long step);
 Value *range_to_iter(Value *self);
 Value *range_genth_worker(CGenData *cgen_data);
 Value *range_to_gen(Value *self);

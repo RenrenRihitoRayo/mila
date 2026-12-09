@@ -3449,7 +3449,7 @@ const char *skip_parse_expr_prec(Src *s, int min_prec) {
                 src_get(s);
                 goto method_start;
             }
-            return ERR_SUCCESS;
+            continue;
         } else if (op == BMethodCallNamespaceFunction) {
         namespace_fn_start:;
             char *namespaced_function = parse_ident(s);
@@ -3459,7 +3459,7 @@ const char *skip_parse_expr_prec(Src *s, int min_prec) {
             if (src_peek(s) == '?') {
                 src_get(s);
                 mila_free(namespaced_function);
-                return ERR_SUCCESS;
+                continue;
             } else if (src_peek(s) != '(') {
                 mila_free(namespaced_function);
                 return ERR_EXPECTED_PAREN;
@@ -3493,7 +3493,13 @@ const char *skip_parse_expr_prec(Src *s, int min_prec) {
                 src_get(s);
                 goto namespace_fn_start;
             }
-            return ERR_SUCCESS;
+            continue;
+        } else if (op == BReadAttribute) {
+            char *attribute = parse_ident(s);
+            if (!attribute)
+                return ERR_INVALID_IDENT;
+            mila_free(attribute);
+            continue;
         }
         int prec = precedence_of(op);
 
@@ -6218,9 +6224,9 @@ Value *binary_op_objects(Env *env, char right, Value *a, MethodType op,
 
 // evaluate expression with precedence climbing
 int precedence_of(MethodType op) {
-    if (BMethodAnd == op)
-        return 1;
     if (BMethodOr == op)
+        return 1;
+    if (BMethodAnd == op)
         return 2;
     if (BMethodDefault == op)
         return 3;
@@ -6764,6 +6770,23 @@ Value *eval_expr_prec(Src *s, Env *env, int min_prec) {
         }
         // handle right associativity? none needed
         int next_min = prec + 1;
+
+        // Logical operators must not evaluate an unnecessary RHS.
+        if ((op == BMethodAnd && !is_truthy(lhs)) ||
+            (op == BMethodOr && is_truthy(lhs))) {
+            const char *err = skip_parse_expr_prec(s, next_min);
+            if (err) {
+                val_release(lhs);
+                return vtagged_error_pos(get_pos(s), E_SYNTAX_ERROR,
+                                         "%s", (char *)err);
+            }
+
+            int result = (op == BMethodOr);
+            val_release(lhs);
+            lhs = vbool(result);
+            continue;
+        }
+
         Value *rhs = eval_expr_prec(s, env, next_min);
         if (IS_ERROR(rhs)) {
             val_release(lhs);

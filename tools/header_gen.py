@@ -36,6 +36,7 @@ mila_to_c = {
     "char[]": "(char*){value}->v",
     "char *": "(char*){value}->v",
     "const char *": "(char*){value}->v",
+    "char": "(char)(({value})->type == T_STRING ? GET_STRING({value})[0] : to_int({value}))",
     "int": "(int)to_int({value})",
     "long": "to_int({value})",
     "float": "(float)to_double({value})",
@@ -53,13 +54,13 @@ mila_to_c_ptr = {
     "char[]": "&{value}->v",
     "char *": "&{value}->v",
     "const char *": "&{value}->v",
-    "int": "(int*)GET_INTEGER_REF(&{value})",
-    "long": "(long*)&GET_INTEGER_REF({value})",
-    "float": "&{value}->v->f",
-    "double": "&{value}->v->f",
+    "int": "(int*)GET_INTEGER_REF({value})",
+    "long": "(long*)GET_INTEGER_REF({value})",
+    "float": "&{value}->v",
+    "double": "&{value}->v",
     "void *": "&{value}->v",
     "const void*": "&{value}->v",
-    "unsigned int": "&{value}->v->ui",
+    "unsigned int": "&{value}->v",
     "_Bool": "&{value}->v",
     "bool": "&{value}->v",
     "unsigned char": "(unsigned char*)(GET_INTEGER_REF({value}))",
@@ -68,7 +69,7 @@ mila_to_c_ptr = {
 
 c_to_mila = {
     "char *": "vstring_dup({value})",
-    "const char *": "vstring_take({value})",
+    "const char *": "vstring_dup({value})",
     "int": "vint((long){value})",
     "long": "vint({value})",
     "float": "vfloat((double){value})",
@@ -102,6 +103,40 @@ c_to_ffi = {
 def remove_array_sizes(text):
     return re.sub(array_normalize_pattern, "", text)
 
+def field_from_mila(ftype, expr):
+    """C expression converting a mila Value* into a struct field value."""
+    if ftype.spelling in mila_to_c:
+        return mila_to_c[ftype.spelling].format(value=expr)
+    if not hasattr(ftype, 'get_canonical'):   # normalize_arrays shim
+        return expr
+    k = ftype.get_canonical().kind
+    if k == cindex.TypeKind.CONSTANTARRAY:   # memcpy source
+        return f"GET_OPAQUE({expr})"
+    if k == cindex.TypeKind.RECORD:       # struct/union by value
+        return f"*(({ftype.spelling}*)GET_OPAQUE({expr}))"
+    if k == cindex.TypeKind.POINTER:
+        return f"({ftype.spelling})GET_OPAQUE({expr})"
+    if k == cindex.TypeKind.ENUM:
+        return f"({ftype.spelling})to_int({expr})"
+    return expr
+
+def is_fnptr(t):
+    """True for (typedef'd) function pointers; tolerant of libclang versions."""
+    try:
+        c = t.get_canonical()
+        if "(*)" in c.spelling or "(*)" in t.spelling:
+            return True
+        if c.kind == cindex.TypeKind.POINTER:
+            pk = c.get_pointee().get_canonical().kind
+            return pk in (cindex.TypeKind.FUNCTIONPROTO, cindex.TypeKind.FUNCTIONNOPROTO)
+        # typedef whose underlying type is a function pointer
+        d = t.get_declaration()
+        if d.kind == cindex.CursorKind.TYPEDEF_DECL:
+            return is_fnptr(d.underlying_typedef_type)
+    except Exception:
+        pass
+    return False
+
 def normalize_type(t):
     return type_maps.get(t, t).replace("const ", "").replace("restrict", "")
 
@@ -113,9 +148,18 @@ def collect_types(cursor):
             decl_type = node.underlying_typedef_type
             decl_cursor = decl_type.get_declaration()
 
-            if decl_cursor.spelling:
+            dname = decl_cursor.spelling
+            anon = (not dname) or "unnamed" in dname or "anonymous" in dname \
+                or (hasattr(decl_cursor, "is_anonymous") and decl_cursor.is_anonymous())
+            if anon and decl_cursor.kind in (cindex.CursorKind.STRUCT_DECL,
+                                             cindex.CursorKind.UNION_DECL,
+                                             cindex.CursorKind.ENUM_DECL):
+                # typedef'd anonymous struct/union/enum: the typedef IS the name
                 typedefs.add(node.spelling)
-                type_maps[node.spelling] = decl_cursor.spelling
+                type_maps[node.spelling] = node.spelling
+            elif dname:
+                typedefs.add(node.spelling)
+                type_maps[node.spelling] = dname
             else:
                 typedefs.add(node.spelling)
                 type_maps[node.spelling] = "void*"
@@ -212,7 +256,7 @@ def make_struct_constructor(cursor):
             names.append((f"{struct_name}.get_{fname}", f"_type_mila_{struct_name}_get_{fname}"))
             pre_lines.extend([
                 f"Value* _type_mila_{struct_name}_get_{fname}(Env* env, int argc, Value** argv) {{",
-                f"    if (argc != 1) verror(\"{struct_name}.get_{fname}({struct_name} s): Expected 1 argument!\");",
+                f"    if (argc != 1) return verror(\"{struct_name}.get_{fname}({struct_name} s): Expected 1 argument!\");",
                 f"    return {c_to_mila.get(ftype.spelling, 'vopaque(' + ('&' if not ftype.spelling.endswith('*') else '' ) + '{value})').format(value=fname_access+fname)};"
                  "}",
                  ""
@@ -222,12 +266,12 @@ def make_struct_constructor(cursor):
             names.append((f"{struct_name}.set_{fname}", f"_type_mila_{struct_name}_set_{fname}"))
             pre_lines.extend([
                 f"Value* _type_mila_{struct_name}_set_{fname}(Env* env, int argc, Value** argv) {{",
-                f"    if (argc != 2) verror(\"{struct_name}.get_{fname}({struct_name} s, {ftype.spelling} {fname}): Expected 2 arguments!\");",
-                f"    {fname_access+fname} = {mila_to_c.get(ftype.spelling, '{value}').format(value=f'argv[1]')};"
-                if ftype.kind != cindex.TypeKind.CONSTANTARRAY or cursor.referenced.kind == cindex.CursorKind.STRUCT_DECL else
-                (   f"    memcpy({fname_access+fname}, {mila_to_c.get(ftype.spelling, '{value}').format(value=f'argv[1]')}, sizeof({fname_access+fname}));"
+                f"    if (argc != 2) return verror(\"{struct_name}.get_{fname}({struct_name} s, {ftype.spelling} {fname}): Expected 2 arguments!\");",
+                f"    {fname_access+fname} = {field_from_mila(ftype, 'argv[1]')};"
+                if ftype.kind != cindex.TypeKind.CONSTANTARRAY else
+                (   f"    memcpy({fname_access+fname}, {field_from_mila(ftype, 'argv[1]')}, sizeof({fname_access+fname}));"
                     if not ftype.spelling.startswith("char") else
-                    f"    strncpy({fname_access+fname}, {mila_to_c.get(ftype.spelling, '{value}').format(value=f'argv[1]')}, sizeof({fname_access+fname}));"
+                    f"    strncpy({fname_access+fname}, {field_from_mila(ftype, 'argv[1]')}, sizeof({fname_access+fname}));"
                 ),
                  "    return vnull();",
                  "}",
@@ -282,7 +326,7 @@ def gen_variadic_wrapper(func):
         if t in typedefs or t in structs:
             lines.append(f"(({t}*)argv[{i}]->v)")
         elif t in enums:
-            lines.append(f"({t}*)&argv[{i}]->v->i")
+            lines.append(f"({t}*)&argv[{i}]->v")
         else:
             lines.append(
                 mila_to_c_ptr.get(t, "{value}->v").format(value=f"argv[{i}]")
@@ -313,22 +357,22 @@ Value* native_mila_{name}(Env* e, int argc, Value** argv) {{
         switch(v->type) {{
             case T_INT:
                 types[i] = &ffi_type_slong;
-                values[i] = &v->v->i;
+                values[i] = &v->v;
                 break;
 
             case T_UINT:
                 types[i] = &ffi_type_ulong;
-                values[i] = &v->v->ui;
+                values[i] = &v->v;
                 break;
 
             case T_FLOAT:
                 types[i] = &ffi_type_double;
-                values[i] = &v->v->f;
+                values[i] = &v->v;
                 break;
 
             case T_BOOL:
                 types[i] = &ffi_type_sint;
-                values[i] = &v->v->b;
+                values[i] = &v->v;
                 break;
 
             case T_OWNED_OPAQUE:
@@ -339,7 +383,7 @@ Value* native_mila_{name}(Env* e, int argc, Value** argv) {{
 
             case T_STRING:
                 types[i] = &ffi_type_pointer;
-                values[i] = &v->v->s;
+                values[i] = &v->v;
                 break;
 
             default:
@@ -381,7 +425,9 @@ def gen_normal_wrapper(func):
         t = p["type"]
         types.append(f"{t} {p['name']}")
 
-        if t in typedefs or t in structs:
+        if p.get("fnptr"):   # callback: pass raw pointer, keep real type
+            arg_list.append(f"({p['orig']})GET_OPAQUE(argv[{i}])")
+        elif t in typedefs or t in structs:
             arg_list.append(f"*(({t}*)GET_OPAQUE(argv[{i}]))")
         elif t in enums:
             arg_list.append(f"({t})to_int(argv[{i}])")
@@ -453,7 +499,8 @@ def gen_wrap(file_path, module_name=None):
     index = cindex.Index.create()
     tu = index.parse(file_path, args=["-I."])
     for cursor in tu.cursor.get_children():
-        if cursor.kind == cindex.CursorKind.STRUCT_DECL and cursor.spelling in structs:
+        if cursor.kind == cindex.CursorKind.STRUCT_DECL and cursor.spelling in structs \
+                and cursor.is_definition() and cursor.type.get_size() > 0:  # skip opaque/incomplete
 
             ctor_code, ctor_exports = make_struct_constructor(cursor)
             code.append(ctor_code)
@@ -478,12 +525,34 @@ def gen_wrap(file_path, module_name=None):
 
     return res
 
+def compiler_builtin_includes():
+    """Dirs holding stdarg.h/stddef.h/stdbool.h (compiler-provided, no libc).
+    Without them -nostdinc makes libclang bail out and every type turns into int."""
+    import subprocess
+    dirs = []
+    for cmd in (["clang", "-print-resource-dir"], ["gcc", "-print-file-name=include"],
+                ["cc", "-print-file-name=include"]):
+        try:
+            out = subprocess.run(cmd, capture_output=True, text=True).stdout.strip()
+        except OSError:
+            continue
+        if cmd[1] == "-print-resource-dir":
+            out = os.path.join(out, "include")
+        if out and os.path.isfile(os.path.join(out, "stdarg.h")) and out not in dirs:
+            dirs.append(out)
+    return dirs
+
 def parse_functions(filename):
     index = cindex.Index.create()
+    sysinc = [a for d in compiler_builtin_includes() for a in ("-isystem", d)]
     tu = index.parse(filename,
-        args=["-I.", "-nostdinc"],
+        args=["-I.", "-nostdinc"] + sysinc,
         options=cindex.TranslationUnit.PARSE_DETAILED_PROCESSING_RECORD
     )
+
+    for d in tu.diagnostics:
+        if d.severity >= cindex.Diagnostic.Error:
+            print(f"header_gen: parse {d.location.file}:{d.location.line}: {d.spelling}", file=sys.stderr)
 
     collect_types(tu.cursor)
 
@@ -494,14 +563,19 @@ def parse_functions(filename):
 
 
     def visit(node, parent_node=None):
-        if node.kind == cindex.CursorKind.FUNCTION_DECL:
+        if node.kind == cindex.CursorKind.FUNCTION_DECL and \
+                any(f["name"] == node.spelling for f in functions):
+            pass  # redeclared (e.g. header re-declares a lib function): wrap once
+        elif node.kind == cindex.CursorKind.FUNCTION_DECL:
 
             functions.append({
                 "name": node.spelling,
                 "return": node.result_type.spelling,
                 "variadic": node.type.is_function_variadic(),
                 "params": [
-                    {"name": a.spelling, "type": normalize_type(a.type.spelling)}
+                    {"name": a.spelling, "type": normalize_type(a.type.spelling),
+                     "orig": a.type.spelling,
+                     "fnptr": is_fnptr(a.type)}
                     for a in node.get_arguments()
                 ]
             })
@@ -585,9 +659,9 @@ if len(sys.argv) < 2:
 file_path = os.path.abspath(sys.argv[1])
 out_path = file_path.replace(".h", ".mila-wrap.c")
 
-final = f'/*==== AUTO GENERATED WRAPPERS ====*/\n// Any errors and bugs must be reported to ensure the best experience with this generator.\n\n#define ML_LIB\n#include "mila.c"\n#include "{file_path}"\n\n'
+final = f'#ifndef _GNU_SOURCE\n#define _GNU_SOURCE\n#endif\n/*==== AUTO GENERATED WRAPPERS ====*/\n// Any errors and bugs must be reported to ensure the best experience with this generator.\n\n#define ML_LIB\n#include "mila.c"\n#include "{file_path}"\n\n'
 final += gen_wrap(file_path, sys.argv[2] if len(sys.argv) == 3 else None)
-final = ("#include <ffi.h>\n" if use_libffi else "") + final
+final = final if not use_libffi else final.replace("#define ML_LIB", "#include <ffi.h>\n#define ML_LIB", 1)
 
 with open(out_path, "w") as f:
     f.write(final)

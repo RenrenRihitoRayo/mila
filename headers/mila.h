@@ -42,6 +42,7 @@
 
 #define _GNU_SOURCE
 
+#include "ml_compat.h"
 #include <limits.h>
 #include <stdarg.h>
 #include <stdint.h>
@@ -102,12 +103,12 @@ extern _Thread_local double __tmp_float;
     ((GET_ERROR_TYPE(v) == E_FATAL || GET_ERROR_TYPE(v) == E_SYNTAX_ERROR ||   \
       GET_ERROR_TYPE(v) == E_THREAD_HALT))
 #define GET_STRING(val) (val ? (char *)val->v : NULL)
-#define GET_INTEGER(val) (val ? (long)val->v : 0)
-#define GET_INTEGER_REF(val) (val ? (long *)&val->v : 0)
-#define GET_UINTEGER(val) (val ? (unsigned long)val->v : 0)
+#define GET_INTEGER(val) (val ? (ml_long)val->v : 0)
+#define GET_INTEGER_REF(val) (val ? (ml_long *)&val->v : 0)
+#define GET_UINTEGER(val) (val ? (ml_ulong)val->v : 0)
 #define GET_FLOAT(val)                                                         \
     (memcpy(&__tmp_float, &(val->v), sizeof(double)), __tmp_float)
-#define GET_BOOL(val) (val ? (long)val->v : 0)
+#define GET_BOOL(val) (val ? (ml_long)val->v : 0)
 #define GET_OPAQUE(val) (val ? (void *)val->v : NULL)
 #define GET_FUNCTION(val) (val ? (FunctionV *)val->v : NULL)
 #define GET_NATIVE(val) (val ? (NativeFunctionV *)val->v : NULL)
@@ -396,9 +397,9 @@ Value* val_release(Value *v);
 // Free a value regardless of refcount
 void val_kill(Value *v);
 // Integer contructor
-Value *vint(long i);
+Value *vint(ml_long i);
 // Uint constructor
-Value *vuint(unsigned long i);
+Value *vuint(ml_ulong i);
 // Float constructor
 Value *vfloat(double f);
 // Bool constructor
@@ -408,7 +409,7 @@ Value *vstring_dup(const char *s);
 // Take a string (assuming MiLa can free it)
 Value *vstring_take(char *s);
 // Generates a string from an fmt
-__attribute__((format(printf, 1, 2))) Value *vstring_fmt(char *fmt, ...);
+__attribute__((format(ML_PRINTF, 1, 2))) Value *vstring_fmt(char *fmt, ...);
 // Slice a string
 Value *vstring_slice(const char *src, size_t start, size_t len);
 // Index a string
@@ -425,19 +426,19 @@ Value *vnative(NativeFn fn, const char *name);
 Value *vtruthy(Value *value);
 Value *vbreak();
 Value *vcontinue();
-Value *vbreak_step(unsigned long step);
-Value *vcontinue_step(unsigned long step);
+Value *vbreak_step(ml_ulong step);
+Value *vcontinue_step(ml_ulong step);
 // Null
 Value *vnull();
 // None
 Value *vnone();
 // Error
-__attribute__((format(printf, 1, 2))) Value *verror(char *message, ...);
+__attribute__((format(ML_PRINTF, 1, 2))) Value *verror(char *message, ...);
 // Tagged error
-__attribute__((format(printf, 2, 3))) Value *vtagged_error(ErrorType type,
+__attribute__((format(ML_PRINTF, 2, 3))) Value *vtagged_error(ErrorType type,
                                                            char *message, ...);
 // Tagged error with a return code
-__attribute__((format(printf, 3, 4))) Value *
+__attribute__((format(ML_PRINTF, 3, 4))) Value *
 vtagged_coded_error(ErrorType type, int ret_code, char *message, ...);
 typedef struct FunctionParameters FunctionParameters;
 // Create a function
@@ -447,7 +448,7 @@ Value *vfunction(FunctionParameters *params, char *return_type,
 int is_numeric(Value *v);
 // Turn any numeric type to a double
 double to_double(Value *v);
-unsigned long to_uint(Value *v);
+ml_ulong to_uint(Value *v);
 // Turn a value into its string equivalent
 Value *to_string(Value *v);
 // Turn a value into its c string equivalent
@@ -655,6 +656,7 @@ typedef struct {
     char *return_type;
     Env *closure;
     size_t line; // line the function was defined on
+    size_t *body_jump; // cached pass1 table for body_src (lazy)
 } FunctionV;
 
 struct FunctionParameters {
@@ -715,7 +717,11 @@ typedef struct Src {
     uint64_t pos; // current position
     uint64_t len;
     size_t line_offset;
+    int jump_borrowed; // jump owned elsewhere (function cache)
+    size_t *jump; // pass1 table: '{' pos -> pos after matching '}' (0=none)
 } Src;
+void src_prescan(Src *s);
+int src_compile(Src *s);
 
 Src *src_new(const char *s);
 void src_free(Src *s);
@@ -752,7 +758,7 @@ Value *eval_expr(Src *s, Env *env);
 Value *eval_statement_fn(Src *s, Env *env);
 Value *eval_statement(Src *s, Env *env);
 double to_double(Value *v);
-long to_int(Value *v);
+ml_long to_int(Value *v);
 
 // == Helpers
 void sleep_ms(uint64_t ms);
@@ -763,7 +769,7 @@ int match_types(Value **args, ...);
 int match(const char *pattern, const char *str);
 char *replace_match(const char *pattern, const char *str,
                     const char *replacement, int count);
-long find_match_index(const char *pattern, const char *str, size_t *out_len);
+ml_long find_match_index(const char *pattern, const char *str, size_t *out_len);
 int find_match(const char *pattern, const char *str, const char **out_start,
                size_t *out_len);
 
@@ -816,4 +822,4 @@ mila_realloc(void *ptr, size_t size);
 void mila_free(void *ptr);
 
 // Misc
-unsigned long get_process_id(void);
+ml_ulong get_process_id(void);

@@ -1,9 +1,9 @@
-if (file.is_file(file.resolve("./native/mila-termios.so"))) {
-    load("./native/mila-termios.so");
+var _termios_lib = "./native/mila-termios" + LIB_EXT;
+if (file.is_file(file.resolve(_termios_lib))) {
+    load(_termios_lib);
 } else {
-    report_tagged(E_RUNTIME, "Native library 'mila-termios.so' is not available.\nHave you compiled native libraries yet?");
+    report_tagged(E_RUNTIME, "Native library '" + _termios_lib + "' is not available.\nHave you compiled native libraries yet?");
 }
-
 object ansi {
     var _cursor_hide = "\033[?25l";
     var _cursor_show = "\033[?25h";

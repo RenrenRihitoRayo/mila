@@ -1,6 +1,6 @@
 # Welcome to MiLa
 
-* Current version `202603.2.1`
+* Current version `202603.2.2`
 
 A small embeddable scripting language.
 MiLa is small, simple, and fast for general applications.
@@ -41,10 +41,10 @@ all documented, in a interpreter as small as a png.
 |---------------------------------|--------|--------------|----------|
 | Android (MagicOS Termux)        | 270KB  | clang 21.1.8 | release  |
 | Android (MagicOS Termux)        | 185KB  | clang 21.1.8 | smallest |
-| Linux 6.18.41-1-lts (Archlinux) | 288KB  | gcc 16.1.1   | release  |
-| Linux 6.18.41-1-lts (Archlinux) | 160KB  | gcc 16.1.1   | smallest |
-| Linux 6.18.41-1-lts (Archlinux) | 248KB  | clang 22.1.8 | release  |
-| Linux 6.18.41-1-lts (Archlinux) | 184KB  | clang 22.1.8 | smallest |
+| Linux 6.18.41-1-lts (Archlinux) | 292KB  | gcc 16.1.1   | release  |
+| Linux 6.18.41-1-lts (Archlinux) | 164KB  | gcc 16.1.1   | smallest |
+| Linux 6.18.41-1-lts (Archlinux) | 252KB  | clang 22.1.8 | release  |
+| Linux 6.18.41-1-lts (Archlinux) | 192KB  | clang 22.1.8 | smallest |
 | Linux 6.18.41-1-lts (Archlinux) | 1.5MB  | gcc 16.1.1   | static   |
 | Linux 6.18.41-1-lts (Archlinux) | 1.5MB  | clang 22.1.8 | static   |
 
@@ -296,7 +296,8 @@ const NativeEntry lib_function_entries[] = {
 
 ## How to build
 
-Make sure you got gcc, binutils, and make.
+Supported: Linux, Android (Termux), macOS, BSDs and Windows (MSYS2/MinGW).
+You need gcc or clang, binutils and make.
 Just run `make release` or `make smallest` in MiLas's directory,
 debug build is the default when just running `make`
 
@@ -307,7 +308,17 @@ cd mila
 make release
 ```
 
+Windows (MSYS2 MinGW64 shell): `pacman -S make mingw-w64-x86_64-gcc` then `make release`.
+Result is `mila.exe`. MSVC is not supported.
+
+Use `cc=clang` to pick another compiler.
+
 To install just run `make install` which will copy MiLa into `/usr/bin/`
+(`/usr/local/bin` on macOS, `$HOME/bin` on Windows). Change with `PREFIX=...`.
+
+Native libraries use the platform extension (`.so`, `.dylib`, `.dll`).
+MiLa exposes it as `LIB_EXT`, and `ML_EXPORT` marks exported symbols in C.
+MiLa integers are 64-bit on every platform (`ml_long` / `ml_ulong` in C).
 
 ## MiLa dependencies
 
@@ -315,7 +326,11 @@ To install just run `make install` which will copy MiLa into `/usr/bin/`
 
 * libc
 
-* libdl (if separate from libc)
+* libdl (if separate from libc, POSIX only)
+
+* libpsapi (Windows only)
+
+* pthreads (winpthreads on Windows)
 
 * libm (if separate from libc)
 

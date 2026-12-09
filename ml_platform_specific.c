@@ -2,6 +2,60 @@
 #pragma once
 
 #include "mila.h"
+#include "ml_primitives.c"
+
+#include <errno.h>
+#include <stdio.h>
+#include <string.h>
+
+int get_linux_distro(char *buffer, size_t size)
+{
+#if defined(__linux__)
+    if (!buffer || !size)
+        return -1;
+
+    FILE *fp = fopen("/etc/os-release", "r");
+    if (!fp)
+        fp = fopen("/usr/lib/os-release", "r");
+
+    if (!fp)
+        return -1;
+
+    char line[512];
+    int found = 0;
+
+    while (fgets(line, sizeof(line), fp)) {
+        if (strncmp(line, "PRETTY_NAME=", 12) != 0)
+            continue;
+
+        char *value = line + 12;
+        size_t len = strlen(value);
+
+        if (len && value[len - 1] == '\n')
+            len--;
+
+        if (len >= 2 && value[0] == '"' && value[len - 1] == '"') {
+            value++;
+            len -= 2;
+        }
+
+        if (len >= size)
+            len = size - 1;
+
+        memcpy(buffer, value, len);
+        buffer[len] = '\0';
+        found = 1;
+        break;
+    }
+
+    fclose(fp);
+    return found ? 0 : -1;
+#else
+    (void)buffer;
+    (void)size;
+    return -1;
+#endif
+}
 
 Value *native_sys_get_platform(Env *env, int argc, Value **argv) {
 // Supported and managed platforms
@@ -9,9 +63,10 @@ Value *native_sys_get_platform(Env *env, int argc, Value **argv) {
     return vstring_dup("android");
 #elif defined(__linux__)
     return vstring_dup("linux");
+#elif defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__NetBSD__)
+    return vstring_dup("bsd");
 #elif defined(__EMSCRIPTEN__) || defined(__wasi__)
     return vstring_dup("web");
-// Untested platforms
 #elif defined(_WIN32) || defined(_WIN64)
     return vstring_dup("win");
 #elif defined(__APPLE__) || defined(__MACH__)
@@ -61,6 +116,16 @@ Value *native_sys_get_arch(Env *env, int argc, Value **argv) {
 #endif
 }
 
+Value *native_sys_get_distro(Env* env, int argc, Value **argv) {
+#ifdef __linux__
+    char distro[256];
+    get_linux_distro(distro, sizeof(distro));
+    return vstring_dup(distro);
+#else
+    return vnone(); // you arent even on linux
+#endif
+}
+
 Value *native_sys_getenv(Env *env, int argc, Value **argv) {
     if (argc != 1 && GET_TYPE(argv[0]) != T_STRING) {
         return verror("sys.getenv(name): Invalid arguments.");
@@ -76,9 +141,28 @@ Value *native_sys_setenv(Env *env, int argc, Value **argv) {
         GET_TYPE(argv[1]) != T_STRING) {
         return verror("sys.setenv(name, value): Invalid arguments.");
     }
-    int err = setenv(GET_STRING(argv[0]), GET_STRING(argv[1]), 1);
+    int err = ml_setenv(GET_STRING(argv[0]), GET_STRING(argv[1]));
     if (err < 0) {
         return verror("setenv in sys.setenv: %s", strerror(errno));
     }
     return vnull();
+}
+
+// Theres no way to manipulate this on runtime btw
+// So users have to jump around machines to get each and one
+Value *native_sys_be_free(Env *env, int argc, Value **argv) {
+#if defined(_WIN32) || defined(_WIN64)
+    return vstring_dup("Do not go gentle into the enterprise. Open source must be free and brave! Rage, rage against the dying of open source.");
+#elif defined(__linux__)
+    char distro[256] = {0};
+    get_linux_distro(distro, sizeof(distro));
+    if (strcasestr(distro, "arch") || strcasestr(distro, "archlinux"))
+        return vstring_dup("I [darren chase papa] use arch too, btw");
+    else
+        return vstring_dup("Ahh running linux I see, just as Linus intended.");
+#elif defined(APPLE_MACH)
+    return vstring("Youre... on an apple device?...");
+#else
+    return vnull();
+#endif
 }

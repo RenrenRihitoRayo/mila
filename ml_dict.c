@@ -10,22 +10,22 @@
 #include "ml_primitives.h"
 #include "ml_string.h"
 
-unsigned long HASH_SEED = 5381;
+ml_ulong HASH_SEED = 5381;
 
-void hash_set_seed(unsigned long seed) { HASH_SEED = seed; }
+void hash_set_seed(ml_ulong seed) { HASH_SEED = seed; }
 
-static unsigned long hash_string(const char *str) {
-    unsigned long hash = HASH_SEED;
-    int c;
+static ml_ulong hash_string(const char *str) {
+    ml_ulong hash = HASH_SEED;
+    unsigned char c;
     while ((c = *str++))
         hash = ((hash << 5) + hash) + c;
     return hash;
 }
 
-FN_UNUSED static unsigned long hash_value(Value *val) {
+FN_UNUSED static ml_ulong hash_value(Value *val) {
     char *og = as_c_string_repr(val);
     char *str = og;
-    unsigned long hash = HASH_SEED;
+    ml_ulong hash = HASH_SEED;
     int c;
     while ((c = *str++))
         hash = ((hash << 5) + hash) + c;
@@ -34,7 +34,7 @@ FN_UNUSED static unsigned long hash_value(Value *val) {
 }
 
 static DictEntry *dict_entry_create(const char *key, Value *value,
-                                    unsigned long hash) {
+                                    ml_ulong hash) {
     DictEntry *entry = (DictEntry *)mila_malloc(sizeof(DictEntry));
     if (!entry)
         return NULL;
@@ -81,7 +81,7 @@ static void dict_resize(Dict *dict) {
         DictEntry *entry = dict->buckets[i];
         while (entry) {
             DictEntry *next = entry->next;
-            unsigned long index = entry->hash % new_capacity;
+            ml_ulong index = entry->hash % new_capacity;
             entry->next = new_buckets[index];
             new_buckets[index] = entry;
             entry = next;
@@ -96,11 +96,11 @@ static void dict_resize(Dict *dict) {
 }
 
 static DictEntry *dict_find_entry(Dict *dict, const char *key_str,
-                                  unsigned long hash) {
+                                  ml_ulong hash) {
     if (dict->cache_key && strcmp(dict->cache_key, key_str) == 0)
         return dict->cache_entry;
 
-    unsigned long index = hash % dict->capacity;
+    ml_ulong index = hash % dict->capacity;
     DictEntry *entry = dict->buckets[index];
 
     while (entry) {
@@ -123,7 +123,7 @@ int dict_set(Dict *dict, Value *key, Value *value) {
     }
 
     char *key_str = as_c_string_repr(key);
-    unsigned long hash = hash_string(key_str);
+    ml_ulong hash = hash_string(key_str);
     DictEntry *entry = dict_find_entry(dict, key_str, hash);
 
     if (entry) {
@@ -133,7 +133,7 @@ int dict_set(Dict *dict, Value *key, Value *value) {
         return 1;
     }
 
-    unsigned long index = hash % dict->capacity;
+    ml_ulong index = hash % dict->capacity;
     DictEntry *new_entry = dict_entry_create(key_str, value, hash);
     new_entry->key_type = key->type;
     if (!new_entry) {
@@ -157,7 +157,7 @@ int dict_set_raw(Dict *dict, char *key, Value *value) {
         dict_resize(dict);
     }
 
-    unsigned long hash = hash_string(key);
+    ml_ulong hash = hash_string(key);
     DictEntry *entry = dict_find_entry(dict, key, hash);
 
     if (entry) {
@@ -166,7 +166,7 @@ int dict_set_raw(Dict *dict, char *key, Value *value) {
         return 1;
     }
 
-    unsigned long index = hash % dict->capacity;
+    ml_ulong index = hash % dict->capacity;
     DictEntry *new_entry = dict_entry_create(key, value, hash);
     if (!new_entry) {
         mila_free(key);
@@ -186,7 +186,7 @@ Value *dict_get_str(Dict *dict, const char *key) {
         return NULL;
     char *key_str = NULL;
     malloc_sprintf(&key_str, "\"%s\"", key);
-    unsigned long hash = hash_string(key_str);
+    ml_ulong hash = hash_string(key_str);
     DictEntry *entry = dict_find_entry(dict, key_str, hash);
     free(key_str);
     return entry ? entry->value : NULL;
@@ -202,7 +202,7 @@ int dict_set_str(Dict *dict, char *str_key, Value *value) {
 
     char *key = NULL;
     malloc_sprintf(&key, "\"%s\"", str_key);
-    unsigned long hash = hash_string(key);
+    ml_ulong hash = hash_string(key);
     DictEntry *entry = dict_find_entry(dict, key, hash);
 
     if (entry) {
@@ -212,7 +212,7 @@ int dict_set_str(Dict *dict, char *str_key, Value *value) {
         return 1;
     }
 
-    unsigned long index = hash % dict->capacity;
+    ml_ulong index = hash % dict->capacity;
     DictEntry *new_entry = dict_entry_create(key, value, hash);
     if (!new_entry) {
         mila_free(key);
@@ -232,7 +232,7 @@ Value *dict_get(Dict *dict, Value *key) {
     if (!dict || !key)
         return NULL;
     char *key_str = as_c_string_repr(key);
-    unsigned long hash = hash_string(key_str);
+    ml_ulong hash = hash_string(key_str);
     DictEntry *entry = dict_find_entry(dict, key_str, hash);
     mila_free(key_str);
     return entry ? entry->value : NULL;
@@ -243,8 +243,8 @@ int dict_remove(Dict *dict, Value *key) {
         return 0;
 
     char *key_str = as_c_string_repr(key);
-    unsigned long hash = hash_string(key_str);
-    unsigned long index = hash % dict->capacity;
+    ml_ulong hash = hash_string(key_str);
+    ml_ulong index = hash % dict->capacity;
     DictEntry *entry = dict->buckets[index];
     DictEntry *prev = NULL;
 

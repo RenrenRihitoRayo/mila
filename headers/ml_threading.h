@@ -7,7 +7,7 @@
 typedef struct CGenData CGenData;
 typedef Value *(*Generator)(CGenData *);
 
-typedef long MThreadID;
+typedef ml_long MThreadID;
 
 /* Thread context for language-level threads */
 typedef struct {

@@ -129,11 +129,11 @@ void ll_set(LinkedList *list, size_t index, Value *val) {
     cur->value = val;
 }
 
-Value *ll_pop(LinkedList *list, long index) {
+Value *ll_pop(LinkedList *list, ml_long index) {
     if (!list)
         return verror("ll_pop: list data is null.");
     if (index < 0)
-        index = (long)list->size + index;
+        index = (ml_long)list->size + index;
     size_t t_index = (size_t)index;
     if (t_index >= list->size)
         return verror("ll_pop: index out of bounds.");
@@ -175,22 +175,22 @@ Value **ll_to_iter(LinkedList *list) {
     return arr;
 }
 
-Value *ll_slice_ll(LinkedList *list, unsigned long start, long len) {
+Value *ll_slice_ll(LinkedList *list, ml_ulong start, ml_long len) {
     Value **l = ll_to_iter(list);
-    unsigned long size = GET_INTEGER(l[0]);
+    ml_ulong size = GET_INTEGER(l[0]);
     start++;
-    for (unsigned long i = 1; i < start; ++i)
+    for (ml_ulong i = 1; i < start; ++i)
         val_release(l[i]);
     Value *values = make_list(NULL);
     if (len != -1) {
-        for (unsigned long i = start; i < size && i < start + len; ++i) {
+        for (ml_ulong i = start; i < size && i < start + len; ++i) {
             val_release(call_native_with(NULL, native_list_append,
                                          val_retain(values), l[i], NULL));
         }
-        for (unsigned long i = start + len; i < size; ++i)
+        for (ml_ulong i = start + len; i < size; ++i)
             val_release(l[i]);
     } else {
-        for (unsigned long i = start; i < size; ++i) {
+        for (ml_ulong i = start; i < size; ++i) {
             val_release(call_native_with(NULL, native_list_append,
                                          val_retain(values), l[i], NULL));
         }

@@ -77,7 +77,7 @@ Value *native_list_new(Env *e, int argc, Value **argv) {
 }
 
 Value *native_list_index(Env *e, int argc, Value **argv) {
-    long cur = 0;
+    ml_long cur = 0;
     LinkedList *l = (LinkedList *)GET_OPAQUE(argv[0]);
     for (LLNode *v = l->head; v; v = v->next) {
         Value *cond = binary_op(v->value, BMethodEq, argv[1]);
@@ -149,7 +149,7 @@ Value *native_list_append(Env *env, int argc, Value **argv) {
 Value *native_list_contains(Env *env, int argc, Value **argv) {
     (void)env;
     Value **list = ll_to_iter(GET_OPAQUE(argv[0]));
-    for (long i = 0; list[i]; ++i) {
+    for (ml_long i = 0; list[i]; ++i) {
         Value *value = binary_op(argv[1], BMethodEq, list[i]);
         if (is_truthy(value)) {
             val_release(value);
@@ -221,7 +221,7 @@ Value *native_set_dict(Env *env, int argc, Value **argv) {
         return verror("invalid number of arguments given or incorrect types.");
     }
 
-    dict_set((Dict *)argv[0]->v, argv[1], val_retain(argv[2]));
+    dict_set((Dict *)argv[0]->v, argv[1], argv[2]);
     return vnull();
 }
 
@@ -260,7 +260,7 @@ Value *free_dict(Value *self) {
     return NULL;
 }
 
-long range_len(long start, long stop, long step) {
+ml_long range_len(ml_long start, ml_long stop, ml_long step) {
     if (step == 0)
         return 0;
     if (step > 0) {
@@ -279,8 +279,8 @@ Value *range_to_iter(Value *self) {
     Value **v = (Value **)mila_malloc(
         sizeof(Value *) * (range_len(data->start, data->end, data->step) + 1) +
         1);
-    long index = 1;
-    for (long i = data->start; i < data->end; i += data->step) {
+    ml_long index = 1;
+    for (ml_long i = data->start; i < data->end; i += data->step) {
         v[index++] = vint(i);
     }
     v[index] = NULL;
@@ -295,7 +295,7 @@ Value *range_to_str(Value *self) {
 }
 
 typedef struct {
-    long start, end, step, current;
+    ml_long start, end, step, current;
 } RangeState;
 
 RangeState *range_iter_init(Value *self) {
@@ -309,7 +309,7 @@ RangeState *range_iter_init(Value *self) {
 }
 
 Value *range_iter_next(RangeState *self) {
-    long result = self->start + (self->step * self->current);
+    ml_long result = self->start + (self->step * self->current);
     if (result >= self->end)
         return NULL;
     self->current++;
@@ -732,7 +732,7 @@ Value *native_str_find(Env *env, int argc, Value **argv) {
     char *v = strstr(haystack, needle);
     if (!v)
         return vint(-1);
-    long index = v - haystack;
+    ml_long index = v - haystack;
     return vint(index);
 }
 
@@ -744,7 +744,7 @@ Value *native_str_caseless_find(Env *env, int argc, Value **argv) {
     char *v = strcasestr(haystack, needle);
     if (!v)
         return vint(-1);
-    long index = v - haystack;
+    ml_long index = v - haystack;
     return vint(index);
 }
 

@@ -374,7 +374,7 @@ static void _mila_to_json_impl(StringBuffer *sb, Value *v, int level,
         break;
     case T_INT:
     case T_UINT:
-        sb_append_fmt(sb, "%ld", GET_INTEGER(v));
+        sb_append_fmt(sb, "%" ML_LD, GET_INTEGER(v));
         break;
     case T_FLOAT: {
         double d = GET_FLOAT(v);
@@ -512,7 +512,7 @@ static void _mila_to_json_file_impl(FileBuffer *fb, Value *v, int level,
         break;
     case T_INT:
     case T_UINT:
-        fb_append_fmt(fb, "%ld", GET_INTEGER(v));
+        fb_append_fmt(fb, "%" ML_LD, GET_INTEGER(v));
         break;
     case T_FLOAT: {
         double d = GET_FLOAT(v);
@@ -607,14 +607,14 @@ static void _mila_to_json_file_impl(FileBuffer *fb, Value *v, int level,
     }
 }
 
-long mila_to_json_io(FILE *file, Value *v) {
+ml_long mila_to_json_io(FILE *file, Value *v) {
     FileBuffer *fb = fb_new(file, 4096);
     _mila_to_json_file_impl(fb, v, 1, 0);
     fb_free_flush(fb);
     return 0;
 }
 
-long mila_to_mjson_io(FILE *file, Value *v) {
+ml_long mila_to_mjson_io(FILE *file, Value *v) {
     FileBuffer *fb = fb_new(file, 4096);
     _mila_to_json_file_impl(fb, v, 1, 1);
     fb_free_flush(fb);

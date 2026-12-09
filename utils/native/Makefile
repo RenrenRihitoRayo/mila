@@ -1,11 +1,18 @@
-
 SRCS := $(wildcard *.c)
+
+# termios based, so Linux/macOS/BSD only
+ifeq ($(shell uname -s 2>/dev/null),Darwin)
+EXT = .dylib
+SHARED = -dynamiclib -undefined dynamic_lookup -fPIC
+else
+EXT = .so
+SHARED = -shared -fPIC
+endif
 
 all: $(SRCS:.c=)
 
 %: %.c
-	gcc -lmila -fPIC -shared -o $@.so $< -I../../headers
+	$(CC) $(SHARED) -o $@$(EXT) $< -I../../headers
 
 clean:
-	rm *.so
-
+	rm -f *.so *.dylib

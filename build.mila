@@ -3,42 +3,60 @@
 
 !fn (argc, _, target="debug")
 
+var plat = sys.get_platform();
+var is_win = plat == "win";
 var cc = "gcc";
+var exe = "mila";
+var gc = "-Wl,-s,--gc-sections";
+var march = "-march=native";
+var rm = "rm -f";
+if (is_win) {
+    set exe = "mila.exe";
+    set rm = "del /q /f";
+} elif (plat == "apple") {
+    set gc = "-Wl,-dead_strip";
+    set march = "";
+}
 var libs = ["m"];
-var libs_str = " -l " + str.join(" -l", libs);
+if (plat == "linux") { list.append(libs, "dl"); }
+if (is_win) { list.append(libs, "psapi"); }
+var libs_str = " -pthread -l " + str.join(" -l", libs);
 var flags_debug = " -Wextra -Wall -Wno-nonnull -Wno-unused-parameter -Wno-enum-compare -Wno-enum-conversion -std=c11 -Iheaders ";
-var flags = " -march=native -Wextra -Wall -Wno-nonnull  -Wno-unused-parameter -Wno-enum-compare -Wno-enum-conversion -std=c11 -Iheaders -Wno-overflow -flto -ffunction-sections -fdata-sections -Wl,-s,--gc-sections -fno-stack-protector ";
+var flags = " " + march + " -Wextra -Wall -Wno-nonnull  -Wno-unused-parameter -Wno-enum-compare -Wno-enum-conversion -std=c11 -Iheaders -Wno-overflow -flto -ffunction-sections -fdata-sections " + gc + " -fno-stack-protector ";
 
 var logs = open("logs.txt.temp", "w");
 var stderr_bak = fdredirect((logs), stderr_fd);
 
+// system() gives [exit_code, signal]
+fn failed(r) { return r[0] != 0 || r[1] != 0; }
+
 if (target == "debug") {
-    if (system(cc
-        + " -o mila "
+    if (failed(system(cc
+        + " -o " + exe + " "
         + flags_debug
         + " -O0 -g "
-        + libs_str
         + " mila.c "
-    )) {
+        + libs_str
+    ))) {
         fprint(stderr, "Returned non zero!\nCheck logs.txt.temp");
         fclose(logs);
         exit(1);
     }
 } elif (target == "release") {
-    if (system(cc
-        + " -o mila "
+    if (failed(system(cc
+        + " -o " + exe + " "
         + flags
         + " -O3 "
-        + libs_str
         + " mila.c "
-    )) {
+        + libs_str
+    ))) {
         println("Returned non zero!\nCheck logs.txt.temp");
         fclose(logs);
         exit(1);
     }
 } elif (target == "clean") {
     fclose(logs);
-    system("rm mila *.so **/*.so *.tmp *.temp **/*.tmp **/*.temp");
+    system(rm + " " + exe + " *.so *.dll *.dylib *.tmp *.temp");
     exit(0);
 } else {
     println("Available targets:
@@ -51,7 +69,10 @@ if (target == "debug") {
     exit({ if (argc != 1) {return 1;} else {return 0;}});
 }
 
-if (file.is_file("mila")) system("cp mila mila.recent");
+if (file.is_file(exe)) {
+    if (is_win) { system("copy /y " + exe + " mila.recent.exe"); }
+    else { system("cp mila mila.recent"); }
+}
 
 println("mila.recent will always be kept even when
 using the clean target. This is to avoid locking yourself

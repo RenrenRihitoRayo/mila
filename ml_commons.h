@@ -16,7 +16,8 @@ char *read_file(const char *name) {
         return NULL;
     }
     fseek(fhandle, 0, SEEK_SET);
-    fread(file, sizeof(char), size, fhandle);
+    size_t got = fread(file, sizeof(char), size, fhandle);
+    file[got] = '\0'; // text mode may shrink the data (CRLF)
     fclose(fhandle);
     return file;
 }

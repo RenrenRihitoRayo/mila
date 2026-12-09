@@ -158,7 +158,7 @@ and thus may not be guaranteed as safe for monkey patching.
 * `file.list_dir(path: "string") -> "list[dict]"`
 
     Return the contents of a directory.
-    Return a dict with the following keys:
+    Return a list of dicts with the following keys:
     
     * "name"
     
@@ -170,6 +170,14 @@ and thus may not be guaranteed as safe for monkey patching.
         * "d" for directory
         * "f" for file
         * "?" for others
+
+    * "created_on"
+
+        Unix timestamp on when the file was created.
+
+    * "modified_on"
+
+        Unix timestamp on when the file was last modified.
 
 * `file.resolve(path: "string") -> "string"`
 
@@ -479,7 +487,7 @@ var num: "int"= 0;
 
     Return true if every character is a digit.
 
-* `str.isdigit(str: "string") -> "bool"`
+* `str.isxdigit(str: "string") -> "bool"`
 
     Return true if every character is a hexadecimal digit.
 
@@ -685,14 +693,13 @@ Theres no date object shenanigans if theres no date object.
 
     May return the following strings:
     
-    * "win" (not tested yet)
-
-        Not a primary target
+    * "win" (tested)
     
     * "android" (tested)
     
     * "linux"
-        
+
+        Tested on:
         * Arch linux
         * Android
         * ML/Linux (my own distro)
@@ -719,7 +726,8 @@ Theres no date object shenanigans if theres no date object.
     
     * "unknown" (highly unstable)
 
-        We presume a unix/posix system, this is uncharted territory
+        We presume a unix/posix system (or at least a posix like system with mingw),
+        this is uncharted territory
 
 * `sys.get_arch() -> "string"`
 
@@ -727,7 +735,7 @@ Theres no date object shenanigans if theres no date object.
     
     * "x86_64" (tested)
     
-    * "x86" (not tested yet)
+    * "x86" (tested)
     
     * "arm64" (tested)
     
@@ -760,6 +768,11 @@ Theres no date object shenanigans if theres no date object.
 * `sys.setenv(name: "string", value: "string") -> "int"`
 
     Sets an environment variable.
+
+* `sys.get_distro() -> "string"`
+
+    For linux systems only.
+    Returns the pretty name of a linux distribution.
 
 ## <a id="run"></a>Execution and Loading
 

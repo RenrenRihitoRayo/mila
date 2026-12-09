@@ -99,11 +99,11 @@ mila_float128_internal b_ff_neg(mila_float128_internal a) {
     return (mila_float128_internal){-a.hi, -a.lo};
 }
 
-mila_float128_internal b_ff_from_long(long x) {
+mila_float128_internal b_ff_from_long(ml_long x) {
     return (mila_float128_internal){(double)x, 0.0};
 }
 
-mila_float128_internal b_ff_from_ulong(unsigned long x) {
+mila_float128_internal b_ff_from_ulong(ml_ulong x) {
     return (mila_float128_internal){(double)x, 0.0};
 }
 
@@ -218,10 +218,10 @@ mila_float128_internal b_ff_from_string(const char *s) {
 
 __int128 b_ff_to_i128(mila_float128_internal x) { return (__int128)(x.hi); }
 
-FN_UNUSED long b_ff_to_long(mila_float128_internal x) { return (long)(x.hi); }
+FN_UNUSED ml_long b_ff_to_long(mila_float128_internal x) { return (ml_long)(x.hi); }
 
-unsigned long b_ff_to_ulong(mila_float128_internal x) {
-    return (unsigned long)(x.hi);
+ml_ulong b_ff_to_ulong(mila_float128_internal x) {
+    return (ml_ulong)(x.hi);
 }
 
 FN_UNUSED __int128 b_ff_to_i128_round(mila_float128_internal x) {

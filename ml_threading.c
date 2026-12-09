@@ -282,7 +282,7 @@ Value *native_thread_dump(Env *env, int argc, Value **argv) {
         return verror("Invalid thread ID: %d", thread_id);
     }
 
-    printf("Thread #%ld\n", GET_INTEGER(argv[0]));
+    printf("Thread #%" ML_LD "\n", GET_INTEGER(argv[0]));
     printf("    is_cancelled = %s\n", ctx->is_cancelled ? "true" : "false");
     printf("    status = %i\n", ctx->status);
     printf("    result = ");
@@ -293,7 +293,7 @@ Value *native_thread_dump(Env *env, int argc, Value **argv) {
 
 Value *native_thread_pthread_id(Env *env, int argc, Value **argv) {
     pthread_t tid = pthread_self();
-    return vint((long)tid);
+    return vint((ml_long)(uintptr_t)tid);
 }
 
 Value *native_thread_status(Env *env, int argc, Value **argv) {
